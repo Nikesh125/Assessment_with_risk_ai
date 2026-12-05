@@ -1,0 +1,10 @@
+from sqlmodel import SQLModel , Field
+
+class Teacher(SQLModel , table = True):
+    id : int | None = Field(default=None , primary_key=True)
+    t_id : str = Field(max_length=10 , unique=True)
+    full_name : str = Field(max_length=255)
+    email : str = Field(max_length=255 , unique=True)
+    phone : str = Field(max_length=15)
+    address : str = Field(max_length=255)
+    status : str = Field(max_length=10 , default="PENDING")
