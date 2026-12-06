@@ -24,6 +24,32 @@ def create_teacher(new_teacher : Teacher , session : session) -> Teacher:
 @router.get("/{teacher_id}")
 def show_teacher(teacher_id : int , session : session) -> Teacher:
     teacherInfo = session.get(Teacher , teacher_id)
+    
     if not teacherInfo:
         raise HTTPException(status_code=404 , detail="Teacher not found")
     return teacherInfo
+
+@router.put("/{teacher_id}")
+def update_teacher(teacher_id : int , updated : Teacher , session : session) -> Teacher:
+    teacherInfo = session.get(Teacher , teacher_id)
+    
+    if not teacherInfo:
+        raise HTTPException(status_code=404 , detail="Teacher not found")
+    new_info = updated.model_dump(exclude_unset=True , exclude={"id"})
+    teacherInfo.sqlmodel_update(new_info)
+    
+    session.add(teacherInfo)
+    session.commit()
+    session.refresh(teacherInfo)
+    return teacherInfo
+
+@router.delete("/{teacher_id}")
+def delete_teacher(teacher_id : int , session : session):
+    teacherInfo = session.get(Teacher , teacher_id)
+    
+    if not teacherInfo:
+        raise HTTPException(status_code=404 , detail="Teacher not found")
+    
+    session.delete(teacherInfo)
+    session.commit()
+    return {"Status" : "Deleted"}
