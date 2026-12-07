@@ -6,6 +6,8 @@ from sqlmodel import Session , select
 from app.database import get_session
 from app.models.student import Student
 
+from sqlalchemy.exc import IntegrityError
+
 router = APIRouter(prefix="/students" , tags=["Students"])
 session = Annotated[Session , Depends(get_session)]
 
@@ -17,7 +19,11 @@ def list_students(session : session) -> list[Student]:
 @router.post("/")
 def create_student(new_student : Student , session : session) -> Student:
     session.add(new_student)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(status_code=409 , detail="Student ID or email already exists")
     session.refresh(new_student)
     return new_student
 
