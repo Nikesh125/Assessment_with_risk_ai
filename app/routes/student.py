@@ -1,12 +1,11 @@
 from typing import Annotated
 
 from fastapi import APIRouter , Depends , HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session , select
 
 from app.database import get_session
 from app.models.student import Student
-
-from sqlalchemy.exc import IntegrityError
 
 router = APIRouter(prefix="/students" , tags=["Students"])
 session = Annotated[Session , Depends(get_session)]
