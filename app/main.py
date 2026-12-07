@@ -3,12 +3,14 @@ from app.database import create_db_and_tables
 from app import models
 from app.routes.teacher import router as teacher_router
 from app.routes.student import router as student_router
+from app.routes.subject import router as subject_router
 
 app = FastAPI(title = "Student Assessment with Risk Prediction")
 
 create_db_and_tables()
 app.include_router(teacher_router)
 app.include_router(student_router)
+app.include_router(subject_router)
 
 @app.get("/")
 def home():
