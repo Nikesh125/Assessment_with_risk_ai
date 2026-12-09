@@ -19,16 +19,16 @@ def list_subjects(session: session) -> list[Subject]:
 
 @router.post("/")
 def create_subject(new_subject: Subject, session: session) -> Subject:
-    teacher = session.get(Teacher, new_subject.teacher_id)
-    if not teacher:
-        raise HTTPException(status_code=404, detail="Teacher not found")
-
+    if new_subject.teacher_id:
+        assigned_teacher = session.get(Teacher , new_subject.teacher_id)
+        if assigned_teacher is None:
+            raise HTTPException(status_code=404 , detail="Teacher not found")
     session.add(new_subject)
     try:
         session.commit()
     except IntegrityError:
         session.rollback()
-        raise HTTPException(status_code=409, detail="Subject ID already exists")
+        raise HTTPException(status_code=409, detail="Subject with the same ID already exists")
     session.refresh(new_subject)
     return new_subject
 
@@ -43,31 +43,28 @@ def show_subject(subject_id: int, session: session) -> Subject:
 
 @router.put("/{subject_id}")
 def update_subject(subject_id: int, updated: Subject, session: session) -> Subject:
-    subject = session.get(Subject, subject_id)
-    if not subject:
+    subject_info = session.get(Subject, subject_id)
+    if not subject_info:
         raise HTTPException(status_code=404, detail="Subject not found")
 
     new_info = updated.model_dump(exclude_unset=True, exclude={"id"})
-    if "teacher_id" in new_info and not session.get(Teacher, new_info["teacher_id"]):
-        raise HTTPException(status_code=404, detail="Teacher not found")
-
-    subject.sqlmodel_update(new_info)
-    session.add(subject)
+    subject_info.sqlmodel_update(new_info)
+    session.add(subject_info)
     try:
         session.commit()
     except IntegrityError:
         session.rollback()
-        raise HTTPException(status_code=409, detail="Subject ID already exists")
-    session.refresh(subject)
-    return subject
+        raise HTTPException(status_code=409, detail="Subject with the same ID already exists")
+    session.refresh(subject_info)
+    return subject_info
 
 
 @router.delete("/{subject_id}")
 def delete_subject(subject_id: int, session: session):
-    subject = session.get(Subject, subject_id)
-    if not subject:
+    subject_info = session.get(Subject, subject_id)
+    if not subject_info:
         raise HTTPException(status_code=404, detail="Subject not found")
 
-    session.delete(subject)
+    session.delete(subject_info)
     session.commit()
     return {"Status": "Deleted"}
