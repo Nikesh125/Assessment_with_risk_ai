@@ -10,6 +10,8 @@ from app.models.student import Student
 router = APIRouter(prefix="/students" , tags=["Students"])
 session = Annotated[Session , Depends(get_session)]
 
+VALID_STATUS = {"ENROLLED" , "DROPPED" , "SUSPENDED" , "GRADUATED"}
+
 @router.get("/")
 def list_students(session : session) -> list[Student]:
     students = session.exec(select(Student)).all()
@@ -17,6 +19,8 @@ def list_students(session : session) -> list[Student]:
 
 @router.post("/")
 def create_student(new_student : Student , session : session) -> Student:
+    if new_student.status not in VALID_STATUS:
+        raise HTTPException(status_code=422 , detail="Status must be ENROLLED, DROPPED, SUSPENDED or GRADUATED")
     session.add(new_student)
     try:
         session.commit()
@@ -41,10 +45,16 @@ def update_student(student_id : int , updated : Student , session : session) -> 
     if not studentInfo:
         raise HTTPException(status_code=404 , detail="Student not found")
     new_info = updated.model_dump(exclude_unset=True , exclude={"id"})
+    if "status" in new_info and new_info["status"] not in VALID_STATUS:
+        raise HTTPException(status_code=422 , detail="Status must be ENROLLED, DROPPED, SUSPENDED or GRADUATED")
     studentInfo.sqlmodel_update(new_info)
     
     session.add(studentInfo)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(status_code=409 , detail="Student ID or email already exists")
     session.refresh(studentInfo)
     return studentInfo
 
@@ -56,5 +66,9 @@ def delete_student(student_id : int , session : session):
         raise HTTPException(status_code=404 , detail="Student not found")
     
     session.delete(studentInfo)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(status_code=409 , detail="Student has enrollments, attendance or grades and cannot be deleted")
     return {"Status" : "Deleted"}

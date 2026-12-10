@@ -23,7 +23,7 @@ def validate_attendance(attendance : Attendance , session : Session):
     if session.get(Subject , attendance.subject_id) is None:
         raise HTTPException(status_code=404 , detail="Subject not found")
     if session.get(Enrollment , (attendance.student_id , attendance.subject_id)) is None:
-        raise HTTPException(status_code=400 , detail="The Student is not enrolled in the subject")
+        raise HTTPException(status_code=404 , detail="The Student is not enrolled in the subject")
 
 @router.get("/")
 def list_attendance(session : session) -> list[Attendance]:
@@ -32,6 +32,9 @@ def list_attendance(session : session) -> list[Attendance]:
 @router.post("/")
 def create_attendance(new_attendance : Attendance , session : session) -> Attendance:
     validate_attendance(new_attendance , session)
+    student = session.get(Student , new_attendance.student_id)
+    if student.status != "ENROLLED":
+        raise HTTPException(status_code=409 , detail="Attendance can only be marked for ENROLLED students")
     session.add(new_attendance)
     try:
         session.commit()

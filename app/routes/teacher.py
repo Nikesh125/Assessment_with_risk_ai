@@ -10,6 +10,8 @@ from app.models.teacher import Teacher
 router = APIRouter(prefix="/teachers" , tags=["Teachers"])
 session = Annotated[Session , Depends(get_session)]
 
+VALID_STATUS = {"ACTIVE" , "ON_LEAVE" , "SUSPENDED" , "RESIGNED" , "RETIRED"}
+
 @router.get("/")
 def list_teachers(session : session) -> list[Teacher]:
     teachers = session.exec(select(Teacher)).all()
@@ -17,6 +19,8 @@ def list_teachers(session : session) -> list[Teacher]:
 
 @router.post("/")
 def create_teacher(new_teacher : Teacher , session : session) -> Teacher:
+    if new_teacher.status not in VALID_STATUS:
+        raise HTTPException(status_code=422 , detail="Status must be ACTIVE, ON_LEAVE, SUSPENDED, RESIGNED or RETIRED")
     session.add(new_teacher)
     try:
         session.commit()
@@ -41,10 +45,16 @@ def update_teacher(teacher_id : int , updated : Teacher , session : session) -> 
     if not teacherInfo:
         raise HTTPException(status_code=404 , detail="Teacher not found")
     new_info = updated.model_dump(exclude_unset=True , exclude={"id"})
+    if "status" in new_info and new_info["status"] not in VALID_STATUS:
+        raise HTTPException(status_code=422 , detail="Status must be ACTIVE, ON_LEAVE, SUSPENDED, RESIGNED or RETIRED")
     teacherInfo.sqlmodel_update(new_info)
     
     session.add(teacherInfo)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(status_code=409 , detail="Teacher ID or email already exists")
     session.refresh(teacherInfo)
     return teacherInfo
 
@@ -56,5 +66,9 @@ def delete_teacher(teacher_id : int , session : session):
         raise HTTPException(status_code=404 , detail="Teacher not found")
     
     session.delete(teacherInfo)
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise HTTPException(status_code=409 , detail="Teacher is assigned to subjects or grades and cannot be deleted")
     return {"Status" : "Deleted"}

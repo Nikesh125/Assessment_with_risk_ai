@@ -1,3 +1,5 @@
+import datetime
+
 from typing import Annotated
 
 from fastapi import APIRouter , Depends , HTTPException
@@ -14,12 +16,12 @@ from app.models.enrollment import Enrollment
 router = APIRouter(prefix="/grades" , tags=["Grades"])
 session = Annotated[Session , Depends(get_session)]
 
-def validate_grade(grade : Grade , session : Session):
+def validate_grade(grade : Grade , session : Session , check_enrollment : bool = True):
     if session.get(Student , grade.student_id) is None:
         raise HTTPException(status_code=404 , detail="Student not found")
     if session.get(Subject , grade.subject_id) is None:
         raise HTTPException(status_code=404 , detail="Subject not found")
-    if session.get(Enrollment , (grade.student_id , grade.subject_id)) is None:
+    if check_enrollment and session.get(Enrollment , (grade.student_id , grade.subject_id)) is None:
         raise HTTPException(status_code=404 , detail="The student is not enrolled in the subject")
     
     for marks in (grade.midterm_marks , grade.final_marks):
@@ -27,7 +29,7 @@ def validate_grade(grade : Grade , session : Session):
             continue
         if marks < 0 or marks > 100:
             raise HTTPException(status_code=422 , detail="Invalid Marks")
-    if grade.graded_by:
+    if grade.graded_by is not None:
         if session.get(Teacher , grade.graded_by) is None:
             raise HTTPException(status_code=404 , detail="Teacher not found")
 
@@ -42,9 +44,8 @@ def create_grade(new_grade : Grade , session : session) -> Grade:
     
     try:
         session.commit()
-    except IntegrityError as e:
+    except IntegrityError:
         session.rollback()
-        print(e.orig)
         raise HTTPException(status_code=409 , detail="Grade already recorded for this student and subject")
     session.refresh(new_grade)
     return new_grade
@@ -57,9 +58,9 @@ def list_student_grades(student_id : int , session : session) -> list[Grade]:
     return student_grade_info
 
 @router.get("/subject/{subject_id}")
-def list_student_grades(subject_id : int , session : session) -> list[Grade]:
+def list_subject_grades(subject_id : int , session : session) -> list[Grade]:
     if session.get(Subject , subject_id) is None:
-        raise HTTPException(status_code=404 , detail="Student not found")
+        raise HTTPException(status_code=404 , detail="Subject not found")
     subject_grade_info = session.exec(select(Grade).where(Grade.subject_id == subject_id)).all()
     return subject_grade_info
 
@@ -79,15 +80,16 @@ def update_grade(student_id : int , subject_id : int , updated : Grade , session
     
     new_info = updated.model_dump(exclude_unset=True , exclude={"student_id" , "subject_id"})
     grade_info.sqlmodel_update(new_info)
-    
-    validate_grade(grade_info , session)
+    grade_info.graded_at = datetime.datetime.now(datetime.timezone.utc)
+
+    validate_grade(grade_info , session , check_enrollment=False)
     session.add(grade_info)
     
     try:
         session.commit()
     except IntegrityError:
         session.rollback()
-        raise HTTPException(status_code=409 , detail="Grade is already recorded as the same")
+        raise HTTPException(status_code=409 , detail="Grade not updated due to data conflict")
     session.refresh(grade_info)
     return grade_info
 
@@ -101,4 +103,3 @@ def delete_grade(student_id : int , subject_id : int , session : session):
     session.commit()
     return {"Status" : "Deleted"}
             
-    

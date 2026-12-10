@@ -7,4 +7,4 @@ class Teacher(SQLModel , table = True):
     email : str = Field(max_length=255 , unique=True)
     phone : str = Field(max_length=15)
     address : str = Field(max_length=255)
-    status : str = Field(max_length=10 , default="PENDING")
+    status : str = Field(max_length=10 , default="ACTIVE")

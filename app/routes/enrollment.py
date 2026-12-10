@@ -19,8 +19,11 @@ def list_enrollments(session: session) -> list[Enrollment]:
 @router.post("/")
 def create_enrollments(new_enrollment : Enrollment , session : session) -> Enrollment:
     
-    if session.get(Student , new_enrollment.student_id) is None:
+    student = session.get(Student , new_enrollment.student_id)
+    if student is None:
         raise HTTPException(status_code=404 , detail="Student not found")
+    if student.status != "ENROLLED":
+        raise HTTPException(status_code=409 , detail="Only ENROLLED students can be enrolled in subjects")
     if session.get(Subject , new_enrollment.subject_id) is None:
         raise HTTPException(status_code=404 , detail="Subject not found")
     
@@ -40,24 +43,6 @@ def show_enrollment(student_id : int , subject_id : int , session : session) -> 
     
     if not enrollment_info:
         raise HTTPException(status_code=404 , detail="Enrollment information not found")
-    return enrollment_info
-
-@router.put("/{student_id}/{subject_id}")
-def update_enrollment(student_id : int , subject_id : int , updated : Enrollment , session : session) -> Enrollment:
-    enrollment_info = session.get(Enrollment , (student_id , subject_id))
-    
-    if not enrollment_info:
-        raise HTTPException(status_code=404 , detail="Enrollment information not found")
-    new_info = updated.model_dump(exclude_unset=True , exclude={"id"})
-    enrollment_info.sqlmodel_update(new_info)
-    session.add(enrollment_info)
-    
-    try:
-        session.commit()
-    except IntegrityError:
-        session.rollback()
-        raise HTTPException(status_code=409 , detail="The Student is already enrolled in the subject")
-    session.refresh(enrollment_info)
     return enrollment_info
 
 @router.delete("/{student_id}/{subject_id}")
