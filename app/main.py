@@ -5,6 +5,7 @@ from app.routes.teacher import router as teacher_router
 from app.routes.student import router as student_router
 from app.routes.subject import router as subject_router
 from app.routes.enrollment import router as enrollment_router
+from app.routes.attendance import router as attendance_router
 
 app = FastAPI(title = "Student Assessment with Risk Prediction")
 
@@ -14,7 +15,7 @@ app.include_router(teacher_router)
 app.include_router(student_router)
 app.include_router(subject_router)
 app.include_router(enrollment_router)
-
+app.include_router(attendance_router)   
 
 @app.get("/")
 def home():
