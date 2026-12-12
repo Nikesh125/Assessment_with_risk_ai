@@ -8,6 +8,7 @@ import Subjects from "./pages/Subjects.jsx";
 import Enrollments from "./pages/Enrollments.jsx";
 import Attendance from "./pages/Attendance.jsx";
 import Grades from "./pages/Grades.jsx";
+import Approvals from "./pages/Approvals.jsx";
 
 const PAGES = [
   { path: "/students", label: "Students", element: <Students />, roles: ["ADMIN"] },
@@ -16,6 +17,7 @@ const PAGES = [
   { path: "/enrollments", label: "Enrollments", element: <Enrollments />, roles: ["ADMIN"] },
   { path: "/attendance", label: "Attendance", element: <Attendance />, roles: ["ADMIN", "TEACHER"] },
   { path: "/grades", label: "Grades", element: <Grades />, roles: ["ADMIN", "TEACHER"] },
+  { path: "/approvals", label: "Approvals", element: <Approvals />, roles: ["ADMIN"] },
 ];
 
 export default function App() {
