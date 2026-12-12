@@ -1,0 +1,32 @@
+/* Palette: change colours here only */
+:root {
+  --accent: #0F766E;
+  --accent-dark: #0c5f59;
+  --page-bg: #F7F8FA;
+  --text: #1F2937;
+  --good: #067647;
+  --warn: #B54708;
+  --danger: #B42318;
+}
+
+body { background: var(--page-bg); color: var(--text); }
+
+.layout { display: flex; min-height: 100vh; }
+.sidebar { width: 210px; background: #fff; border-right: 1px solid #e5e7eb; padding: 20px 12px; display: flex; flex-direction: column; gap: 4px; }
+.sidebar .brand { font-weight: 600; margin: 0 8px 16px; }
+.sidebar a { color: var(--text); text-decoration: none; padding: 8px 10px; border-radius: 6px; }
+.sidebar a:hover { background: #f1f5f4; }
+.sidebar a.active { background: var(--accent); color: #fff; }
+.content { flex: 1; padding: 28px 36px; max-width: 1100px; }
+.content h1 { font-size: 1.4rem; margin-bottom: 18px; }
+
+.btn-primary { --bs-btn-bg: var(--accent); --bs-btn-border-color: var(--accent); --bs-btn-hover-bg: var(--accent-dark); --bs-btn-hover-border-color: var(--accent-dark); --bs-btn-active-bg: var(--accent-dark); --bs-btn-active-border-color: var(--accent-dark); --bs-btn-disabled-bg: var(--accent); --bs-btn-disabled-border-color: var(--accent); }
+.btn-outline-danger { --bs-btn-color: var(--danger); --bs-btn-border-color: var(--danger); --bs-btn-hover-bg: var(--danger); --bs-btn-hover-border-color: var(--danger); }
+.btn-danger { --bs-btn-bg: var(--danger); --bs-btn-border-color: var(--danger); }
+
+.table { background: #fff; }
+.tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.78rem; color: #fff; }
+.tag-good { background: var(--good); }
+.tag-warn { background: var(--warn); }
+.tag-danger { background: var(--danger); }
+.tag-neutral { background: #6b7280; }

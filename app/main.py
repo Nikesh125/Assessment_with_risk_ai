@@ -8,7 +8,16 @@ from app.routes.enrollment import router as enrollment_router
 from app.routes.attendance import router as attendance_router
 from app.routes.grade import router as grade_router
 
+from fastapi.middleware.cors import CORSMiddleware  
+
 app = FastAPI(title = "Student Assessment with Risk Prediction")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins = ["http://localhost:5173"],
+    allow_methods = ["*"],
+    allow_headers = ["*"]
+)
 
 create_db_and_tables()
 
