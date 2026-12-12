@@ -1,14 +1,23 @@
-// One place for the backend address and the request helper.
 const BASE = "http://127.0.0.1:8000";
 
+export const getSession = () => JSON.parse(localStorage.getItem("session"));
+export const saveSession = (session) => localStorage.setItem("session", JSON.stringify(session));
+export const clearSession = () => localStorage.removeItem("session");
+
 async function request(path, options = {}) {
-  const res = await fetch(BASE + path, {
-    headers: { "Content-Type": "application/json" },
-    ...options,
-  });
+  const session = getSession();
+  const headers = { "Content-Type": "application/json" };
+  if (session) headers.Authorization = `Bearer ${session.token}`;
+
+  const res = await fetch(BASE + path, { ...options, headers });
   const data = await res.json().catch(() => null);
   if (!res.ok) {
+    if (res.status === 401 && session) {
+      clearSession();
+      window.location.reload();
+    }
     const detail = data && data.detail;
+    
     if (typeof detail === "string") throw new Error(detail);
     if (Array.isArray(detail)) throw new Error(detail.map((d) => d.msg).join(", "));
     throw new Error("Request failed (" + res.status + ")");
