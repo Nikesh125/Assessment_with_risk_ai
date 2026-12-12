@@ -7,4 +7,5 @@ class Student(SQLModel , table = True):
     email : str = Field(max_length=255 , unique=True)
     phone : str = Field(max_length=15)
     address : str = Field(max_length=255)
+    semester : int | None = Field(default=None)
     status : str = Field(max_length=10 , default="ENROLLED") 

@@ -7,6 +7,7 @@ from app.routes.subject import router as subject_router
 from app.routes.enrollment import router as enrollment_router
 from app.routes.attendance import router as attendance_router
 from app.routes.grade import router as grade_router
+from app.routes.semester import router as semester_router
 
 from fastapi.middleware.cors import CORSMiddleware  
 
@@ -26,7 +27,8 @@ app.include_router(student_router)
 app.include_router(subject_router)
 app.include_router(enrollment_router)
 app.include_router(attendance_router)   
-app.include_router(grade_router)   
+app.include_router(grade_router)
+app.include_router(semester_router)   
 
 @app.get("/")
 def home():

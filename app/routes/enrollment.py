@@ -9,7 +9,9 @@ from app.models.subject import Subject
 from app.models.student import Student
 from app.models.enrollment import Enrollment
 
-router = APIRouter(prefix="/enrollments" , tags=["Enrollments"])
+from app.security import require_role
+
+router = APIRouter(prefix="/enrollments" , tags=["Enrollments"] , dependencies=[Depends(require_role("ADMIN"))])
 session = Annotated[Session , Depends(get_session)]
 
 @router.get("/")

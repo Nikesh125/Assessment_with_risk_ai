@@ -7,7 +7,9 @@ from sqlmodel import Session , select
 from app.database import get_session
 from app.models.teacher import Teacher
 
-router = APIRouter(prefix="/teachers" , tags=["Teachers"])
+from app.security import require_role
+
+router = APIRouter(prefix="/teachers" , tags=["Teachers"] , dependencies=[Depends(require_role("ADMIN"))])
 session = Annotated[Session , Depends(get_session)]
 
 VALID_STATUS = {"ACTIVE" , "ON_LEAVE" , "SUSPENDED" , "RESIGNED" , "RETIRED"}

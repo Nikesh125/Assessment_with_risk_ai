@@ -7,39 +7,53 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session , select
 
 from app.database import get_session
-from app.models.grade import Grade
-from app.models.student import Student
-from app.models.teacher import Teacher
-from app.models.subject import Subject
-from app.models.enrollment import Enrollment
+from app.models import Enrollment , Grade , Student , Subject , User
+from app.security import get_current_user , require_role
 
 router = APIRouter(prefix="/grades" , tags=["Grades"])
 session = Annotated[Session , Depends(get_session)]
+staff = require_role("ADMIN" , "TEACHER")
 
-def validate_grade(grade : Grade , session : Session , check_enrollment : bool = True):
-    if session.get(Student , grade.student_id) is None:
-        raise HTTPException(status_code=404 , detail="Student not found")
-    if session.get(Subject , grade.subject_id) is None:
+def check_access(student_id : int , subject_id : int , user : User , session : Session):
+    subject = session.get(Subject , subject_id)
+    if subject is None:
         raise HTTPException(status_code=404 , detail="Subject not found")
-    if check_enrollment and session.get(Enrollment , (grade.student_id , grade.subject_id)) is None:
-        raise HTTPException(status_code=404 , detail="The student is not enrolled in the subject")
-    
-    for marks in (grade.midterm_marks , grade.final_marks):
-        if marks is None:
-            continue
-        if marks < 0 or marks > 100:
-            raise HTTPException(status_code=422 , detail="Invalid Marks")
-    if grade.graded_by is not None:
-        if session.get(Teacher , grade.graded_by) is None:
-            raise HTTPException(status_code=404 , detail="Teacher not found")
+    if user.role == "TEACHER":
+        if subject.teacher_id != user.teacher_id:
+            raise HTTPException(status_code=403 , detail="This subject is not assigned to you")
+        enrollment = session.get(Enrollment , (student_id , subject_id))
+        if enrollment is None or not enrollment.is_active:
+            raise HTTPException(status_code=403 , detail="The student is not currently in your class")
 
-@router.get("/")
+def check_marks(grade : Grade):
+    for marks in (grade.midterm_marks , grade.final_marks):
+        if marks is not None and (marks < 0 or marks > 100):
+            raise HTTPException(status_code=422 , detail="Marks must be from 0 to 100")
+
+def get_record(student_id : int , subject_id : int , session : Session) -> Grade:
+    grade = session.get(Grade , (student_id , subject_id))
+    if grade is None:
+        raise HTTPException(status_code=404 , detail="Grade not found")
+    return grade
+
+@router.get("/" , dependencies=[Depends(require_role("ADMIN"))])
 def list_grades(session : session) -> list[Grade]:
     return session.exec(select(Grade)).all()
 
 @router.post("/")
-def create_grade(new_grade : Grade , session : session) -> Grade:
-    validate_grade(new_grade , session)
+def create_grade(new_grade : Grade , session : session , user : User = Depends(staff)) -> Grade:
+    if session.get(Student , new_grade.student_id) is None:
+        raise HTTPException(status_code=404 , detail="Student not found")
+    check_access(new_grade.student_id , new_grade.subject_id , user , session)
+    enrollment = session.get(Enrollment , (new_grade.student_id , new_grade.subject_id))
+    if enrollment is None or not enrollment.is_active:
+        raise HTTPException(status_code=404 , detail="The student is not currently enrolled in the subject")
+    check_marks(new_grade)
+
+    # The server decides who graded and when, not the browser
+    new_grade.graded_by = user.teacher_id if user.role == "TEACHER" else session.get(Subject , new_grade.subject_id).teacher_id
+    new_grade.graded_at = datetime.datetime.now(datetime.timezone.utc)
+
     session.add(new_grade)
     
     try:
@@ -51,55 +65,54 @@ def create_grade(new_grade : Grade , session : session) -> Grade:
     return new_grade
 
 @router.get("/student/{student_id}")
-def list_student_grades(student_id : int , session : session) -> list[Grade]:
+def list_student_grades(student_id : int , session : session , user : User = Depends(get_current_user)) -> list[Grade]:
+    if user.role == "STUDENT" and user.student_id != student_id:
+        raise HTTPException(status_code=403 , detail="You can only view your own records")
     if session.get(Student , student_id) is None:
         raise HTTPException(status_code=404 , detail="Student not found")
-    student_grade_info = session.exec(select(Grade).where(Grade.student_id == student_id)).all()
-    return student_grade_info
+    query = select(Grade).where(Grade.student_id == student_id)
+    if user.role == "TEACHER":
+        query = query.join(Subject , Subject.id == Grade.subject_id).where(Subject.teacher_id == user.teacher_id)
+    return session.exec(query).all()
 
 @router.get("/subject/{subject_id}")
-def list_subject_grades(subject_id : int , session : session) -> list[Grade]:
-    if session.get(Subject , subject_id) is None:
+def list_subject_grades(subject_id : int , session : session , user : User = Depends(staff)) -> list[Grade]:
+    subject = session.get(Subject , subject_id)
+    if subject is None:
         raise HTTPException(status_code=404 , detail="Subject not found")
-    subject_grade_info = session.exec(select(Grade).where(Grade.subject_id == subject_id)).all()
-    return subject_grade_info
+    query = select(Grade).where(Grade.subject_id == subject_id)
+    if user.role == "TEACHER":
+        if subject.teacher_id != user.teacher_id:
+            raise HTTPException(status_code=403 , detail="This subject is not assigned to you")
+        current = select(Enrollment.student_id).where(Enrollment.subject_id == subject_id , Enrollment.is_active == True)
+        query = query.where(Grade.student_id.in_(current))
+    return session.exec(query).all()
 
 @router.get("/{student_id}/{subject_id}")
-def show_grade(student_id : int , subject_id : int , session : session) -> Grade:
-    grade_info = session.get(Grade , (student_id , subject_id))
-    
-    if grade_info is None:
-        raise HTTPException(status_code=404 , detail="Grade not found")
-    return grade_info
+def show_grade(student_id : int , subject_id : int , session : session , user : User = Depends(staff)) -> Grade:
+    check_access(student_id , subject_id , user , session)
+    return get_record(student_id , subject_id , session)
 
 @router.put("/{student_id}/{subject_id}")
-def update_grade(student_id : int , subject_id : int , updated : Grade , session : session) -> Grade:
-    grade_info = session.get(Grade , (student_id , subject_id))
-    if grade_info is None:
-        raise HTTPException(status_code=404 , detail="Grade not found")
-    
-    new_info = updated.model_dump(exclude_unset=True , exclude={"student_id" , "subject_id"})
-    grade_info.sqlmodel_update(new_info)
-    grade_info.graded_at = datetime.datetime.now(datetime.timezone.utc)
+def update_grade(student_id : int , subject_id : int , updated : Grade , session : session , user : User = Depends(staff)) -> Grade:
+    check_access(student_id , subject_id , user , session)
+    grade = get_record(student_id , subject_id , session)
 
-    validate_grade(grade_info , session , check_enrollment=False)
-    session.add(grade_info)
-    
-    try:
-        session.commit()
-    except IntegrityError:
-        session.rollback()
-        raise HTTPException(status_code=409 , detail="Grade not updated due to data conflict")
-    session.refresh(grade_info)
-    return grade_info
+    new_info = updated.model_dump(exclude_unset=True , include={"midterm_marks" , "final_marks"})
+    grade.sqlmodel_update(new_info)
+    check_marks(grade)
+    if user.role == "TEACHER":
+        grade.graded_by = user.teacher_id
+    grade.graded_at = datetime.datetime.now(datetime.timezone.utc)
+
+    session.add(grade)
+    session.commit()
+    session.refresh(grade)
+    return grade
 
 @router.delete("/{student_id}/{subject_id}")
-def delete_grade(student_id : int , subject_id : int , session : session):
-    grade_info = session.get(Grade , (student_id , subject_id))
-    
-    if grade_info is None:
-        raise HTTPException(status_code=404 , detail="Grade not found")
-    session.delete(grade_info)
+def delete_grade(student_id : int , subject_id : int , session : session , user : User = Depends(staff)):
+    check_access(student_id , subject_id , user , session)
+    session.delete(get_record(student_id , subject_id , session))
     session.commit()
     return {"Status" : "Deleted"}
-            
