@@ -30,3 +30,6 @@ body { background: var(--page-bg); color: var(--text); }
 .tag-warn { background: var(--warn); }
 .tag-danger { background: var(--danger); }
 .tag-neutral { background: #6b7280; }
+.stat { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px 16px; }
+.stat-label { font-size: 0.8rem; color: #6b7280; }
+.stat-value { font-size: 1.6rem; font-weight: 600; }

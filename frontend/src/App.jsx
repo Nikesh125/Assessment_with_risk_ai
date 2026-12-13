@@ -9,6 +9,8 @@ import Enrollments from "./pages/Enrollments.jsx";
 import Attendance from "./pages/Attendance.jsx";
 import Grades from "./pages/Grades.jsx";
 import Approvals from "./pages/Approvals.jsx";
+import Risk from "./pages/Risk.jsx";
+import MyProgress from "./pages/MyProgress.jsx";
 
 const PAGES = [
   { path: "/students", label: "Students", element: <Students />, roles: ["ADMIN"] },
@@ -18,6 +20,8 @@ const PAGES = [
   { path: "/attendance", label: "Attendance", element: <Attendance />, roles: ["ADMIN", "TEACHER"] },
   { path: "/grades", label: "Grades", element: <Grades />, roles: ["ADMIN", "TEACHER"] },
   { path: "/approvals", label: "Approvals", element: <Approvals />, roles: ["ADMIN"] },
+  { path: "/me", label: "My progress", render: (user) => <MyProgress user={user} />, roles: ["STUDENT"] },
+  { path: "/risk", label: "Risk prediction", element: <Risk />, roles: ["ADMIN", "TEACHER"] },
 ];
 
 export default function App() {
@@ -45,7 +49,7 @@ export default function App() {
             <p>Your records page is coming soon.</p>
           ) : (
             <Routes>
-              {pages.map((p) => <Route key={p.path} path={p.path} element={p.element} />)}
+              {pages.map((p) => <Route key={p.path} path={p.path} element={p.render ? p.render(session.user) : p.element} />)}
               <Route path="*" element={<Navigate to={pages[0].path} replace />} />
             </Routes>
           )}
