@@ -19,26 +19,38 @@ def public_user(user : User) -> dict:
 @router.post("/register")
 def register(data : RegisterData , session : session):
     email = data.email.strip().lower()
-    model = Student if data.role == "STUDENT" else Teacher
-    code_column = Student.s_id if data.role == "STUDENT" else Teacher.t_id
+    record_id = data.record_id.strip()
+    is_student = data.role == "STUDENT"
+    model = Student if is_student else Teacher
+    code_column = Student.s_id if is_student else Teacher.t_id
 
-    record = session.exec(select(model).where(code_column == data.record_id.strip() , func.lower(model.email) == email)).first()
+    if session.exec(select(User).where(User.email == email)).first():
+        raise HTTPException(status_code=409 , detail="An account with this email already exists")
+
+    record = session.exec(select(model).where(code_column == record_id , func.lower(model.email) == email)).first()
     if record is None:
-        raise HTTPException(status_code=404 , detail="ID and email do not match our records. Contact the admin")
+        if session.exec(select(model).where((code_column == record_id) | (func.lower(model.email) == email))).first():
+            raise HTTPException(status_code=409 , detail="This ID or email is already used. Contact the admin")
+        record = model(email=email , full_name=data.full_name.strip() , phone=data.phone.strip() , address=data.address.strip() , status="PENDING")
+        if is_student:
+            record.s_id = record_id
+        else:
+            record.t_id = record_id
 
-    user = User(email=email , password_hash=hash_password(data.password) , role=data.role)
-    if data.role == "STUDENT":
-        user.student_id = record.id
-    else:
-        user.teacher_id = record.id
-
-    session.add(user)
     try:
+        session.add(record)
+        session.flush()
+        user = User(email=email , password_hash=hash_password(data.password) , role=data.role)
+        if is_student:
+            user.student_id = record.id
+        else:
+            user.teacher_id = record.id
+        session.add(user)
         session.commit()
     except IntegrityError:
         session.rollback()
         raise HTTPException(status_code=409 , detail="An account already exists for this person")
-    return {"message" : "Registered. Wait for the admin to approve your account"}
+    return {"message" : "Registration submitted. Wait for the admin to approve your account"}
 
 @router.post("/login")
 def login(data : LoginData , session : session):

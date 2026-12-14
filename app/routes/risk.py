@@ -1,4 +1,4 @@
-pfrom typing import Annotated
+from typing import Annotated
 
 from fastapi import APIRouter , Depends , HTTPException
 from sqlmodel import Session , select

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api.js";
 
 const OPTIONS = ["PRESENT", "ABSENT", "LATE"];
-const localToday = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in local time
+const localToday = () => new Date().toLocaleDateString("en-CA");
 
 export default function Attendance() {
   const [subjects, setSubjects] = useState([]);
@@ -17,7 +17,6 @@ export default function Attendance() {
     api.get("/subjects/").then(setSubjects).catch((e) => setError(e.message));
   }, []);
 
-  // Load the class list, and any marks already saved for this date.
   useEffect(() => {
     if (!subjectId) { setRoster([]); return; }
     setMessage("");

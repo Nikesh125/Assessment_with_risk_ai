@@ -29,7 +29,6 @@ export default function Subjects() {
 
   const teacherName = (id) => teachers.find((t) => t.id === id)?.full_name ?? "-";
 
-  // Only ACTIVE teachers can be newly assigned, but keep the current one visible while editing
   const choices = teachers.filter((t) => t.status === "ACTIVE" || String(t.id) === form.teacher_id);
 
   const submit = async (e) => {

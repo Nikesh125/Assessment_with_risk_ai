@@ -1,13 +1,3 @@
-"""
-One-time training script for the student risk model.
-Run this only when you want to retrain (e.g. with new data).
-
-Usage:
-    python -m app.ai.train_model
-    or
-    python app/ai/train_model.py
-"""
-
 from pathlib import Path
 import pandas as pd
 import numpy as np
@@ -16,9 +6,8 @@ from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, r2_score, mean_squared_error
 import joblib
 
-# Paths
 DATA_PATH = Path(__file__).parent.parent.parent / "data" / "student_performance_final.csv"
-# Fallback if data is in the same folder
+
 if not DATA_PATH.exists():
     DATA_PATH = Path(__file__).parent / "student_performance_final.csv"
 

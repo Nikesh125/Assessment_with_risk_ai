@@ -7,6 +7,9 @@ class RegisterData(SQLModel):
     record_id : str = Field(max_length=10)
     email : str = Field(max_length=255)
     password : str = Field(min_length=8 , max_length=128)
+    full_name : str = Field(min_length=1 , max_length=255)
+    phone : str = Field(min_length=1 , max_length=15)
+    address : str = Field(min_length=1 , max_length=255)
 
 class LoginData(SQLModel):
     email : str

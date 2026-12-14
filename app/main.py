@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from app.database import create_db_and_tables
 from app import models
+from app.routes.auth import router as auth_router
 from app.routes.teacher import router as teacher_router
 from app.routes.student import router as student_router
 from app.routes.subject import router as subject_router
@@ -34,6 +35,7 @@ app.include_router(grade_router)
 app.include_router(semester_router)   
 app.include_router(user_router)
 app.include_router(risk_router)
+app.include_router(auth_router)
 
 @app.get("/")
 def home():

@@ -25,7 +25,7 @@ export default function Risk() {
   }, []);
 
   useEffect(() => {
-    let ignore = false; // skips a slow reply if the filter was changed meanwhile
+    let ignore = false;
     api.get(subjectId ? `/risk/subject/${subjectId}` : "/risk/overview")
       .then((data) => { if (!ignore) { setRows(data); setError(""); } })
       .catch((e) => { if (!ignore) setError(e.message); });

@@ -10,4 +10,4 @@ class Attendance(SQLModel , table = True):
     student_id : int = Field(foreign_key="student.id")
     subject_id : int = Field(foreign_key="subject.id")
     attendance_date : datetime.date = Field(default_factory=datetime.date.today)
-    status : str = Field(max_length=10 , default="PRESENT")   # PRESENT / ABSENT / LATE
+    status : str = Field(max_length=10 , default="PRESENT")

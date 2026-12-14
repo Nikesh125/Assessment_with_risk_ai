@@ -36,7 +36,6 @@ export default function Students() {
     setForm({ s_id: s.s_id, full_name: s.full_name, email: s.email, phone: s.phone, address: s.address, status: s.status });
   };
 
-  // First click asks "Sure?", a second click within 5 seconds deletes.
   const askDelete = async (id) => {
     if (confirmId !== id) {
       setConfirmId(id);

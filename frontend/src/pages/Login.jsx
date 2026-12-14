@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api, saveSession } from "../api.js";
 
-const EMPTY = { role: "STUDENT", record_id: "", email: "", password: "" };
+const EMPTY = { role: "STUDENT", record_id: "", email: "", password: "", full_name: "", phone: "", address: "" };
 
 export default function Login({ onLogin }) {
   const [isRegister, setIsRegister] = useState(false);
@@ -55,6 +55,9 @@ export default function Login({ onLogin }) {
               ))}
             </div>
             <input className="form-control" name="record_id" placeholder={form.role === "STUDENT" ? "Student ID" : "Teacher ID"} maxLength={10} value={form.record_id} onChange={change} required />
+            <input className="form-control" name="full_name" placeholder="Full name" maxLength={255} value={form.full_name} onChange={change} required />
+            <input className="form-control" name="phone" placeholder="Phone" maxLength={15} value={form.phone} onChange={change} required />
+            <input className="form-control" name="address" placeholder="Address" maxLength={255} value={form.address} onChange={change} required />
           </>
         )}
         <input className="form-control" type="email" name="email" placeholder="Email" value={form.email} onChange={change} required />

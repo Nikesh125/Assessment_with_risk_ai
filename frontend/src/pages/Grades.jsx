@@ -9,7 +9,7 @@ export default function Grades() {
   const [subjectId, setSubjectId] = useState("");
   const [roster, setRoster] = useState([]);
   const [marks, setMarks] = useState({});
-  const [graded, setGraded] = useState([]); // students who already have a grade record
+  const [graded, setGraded] = useState([]); 
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -21,7 +21,7 @@ export default function Grades() {
 
   useEffect(() => {
     if (!subjectId) return;
-    let ignore = false; // skips a slow reply if the subject was changed meanwhile
+    let ignore = false; 
     Promise.all([api.get(`/attendance/roster/${subjectId}`), api.get(`/grades/subject/${subjectId}`)])
       .then(([students, grades]) => {
         if (ignore) return;

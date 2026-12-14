@@ -45,6 +45,22 @@ def set_status(user_id: int, data: StatusChange, db: session):
     user = db.get(User, user_id)
     if not user or user.role == "ADMIN":
         raise HTTPException(404, "User not found")
+
+    if user.role == "STUDENT":
+        record = db.get(Student, user.student_id)
+    else:
+        record = db.get(Teacher, user.teacher_id)
+
+    if record and record.status == "PENDING":
+        if data.status == "REJECTED":
+            db.delete(user)
+            db.flush()
+            db.delete(record)
+            db.commit()
+            return {"message": "User rejected"}
+        record.status = "ENROLLED" if user.role == "STUDENT" else "ACTIVE"
+        db.add(record)
+
     user.status = data.status
     db.add(user)
     db.commit()
