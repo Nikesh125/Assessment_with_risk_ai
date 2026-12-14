@@ -11,6 +11,7 @@ from app.routes.grade import router as grade_router
 from app.routes.semester import router as semester_router
 from app.routes.user import router as user_router
 from app.routes.risk import router as risk_router
+from app.routes.dashboard import router as dashboard_router
 
 
 from fastapi.middleware.cors import CORSMiddleware  
@@ -36,6 +37,7 @@ app.include_router(semester_router)
 app.include_router(user_router)
 app.include_router(risk_router)
 app.include_router(auth_router)
+app.include_router(dashboard_router)
 
 @app.get("/")
 def home():

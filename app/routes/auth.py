@@ -34,6 +34,7 @@ def register(data : RegisterData , session : session):
         record = model(email=email , full_name=data.full_name.strip() , phone=data.phone.strip() , address=data.address.strip() , status="PENDING")
         if is_student:
             record.s_id = record_id
+            record.faculty = data.faculty
         else:
             record.t_id = record_id
 

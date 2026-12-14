@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated , Literal
 
 from fastapi import APIRouter , Depends , HTTPException
 from sqlmodel import Session , select
@@ -9,10 +9,10 @@ from app.security import require_role
 
 router = APIRouter(prefix="/semesters" , tags=["Semesters"] , dependencies=[Depends(require_role("ADMIN"))])
 session = Annotated[Session , Depends(get_session)]
+Faculty = Literal["BIT" , "BCA" , "BE" , "BScCSIT"]
 
 LAST_SEMESTER = 8
 
-# Puts a student into a semester. Old enrollments are kept as history, only marked inactive
 def move_student(student : Student , semester : int , subjects : list[Subject] , session : Session):
     old = session.exec(select(Enrollment).where(Enrollment.student_id == student.id)).all()
     for enrollment in old:
@@ -29,14 +29,15 @@ def move_student(student : Student , semester : int , subjects : list[Subject] ,
     student.semester = semester
     session.add(student)
 
-def semester_subjects(semester : int , session : Session):
-    subjects = session.exec(select(Subject).where(Subject.semester == semester)).all()
+def semester_subjects(faculty : str , semester : int , session : Session):
+    query = select(Subject).where(Subject.faculty == faculty , Subject.semester == semester)
+    subjects = session.exec(query).all()
     if not subjects:
-        raise HTTPException(status_code=404 , detail=f"Add subjects for semester {semester} first")
+        raise HTTPException(status_code=404 , detail=f"Add {faculty} subjects for semester {semester} first")
     return subjects
 
-def semester_students(semester : int , session : Session):
-    query = select(Student).where(Student.semester == semester , Student.status == "ENROLLED")
+def semester_students(faculty : str , semester : int , session : Session):
+    query = select(Student).where(Student.faculty == faculty , Student.semester == semester , Student.status == "ENROLLED")
     return session.exec(query).all()
 
 @router.post("/{semester}/students/{student_id}")
@@ -46,18 +47,18 @@ def enroll_in_semester(semester : int , student_id : int , session : session):
         raise HTTPException(status_code=404 , detail="Student not found")
     if student.status != "ENROLLED":
         raise HTTPException(status_code=409 , detail="Only ENROLLED students can join a semester")
-    subjects = semester_subjects(semester , session)
+    subjects = semester_subjects(student.faculty , semester , session)
     move_student(student , semester , subjects , session)
     session.commit()
     return {"enrolled_subjects" : len(subjects)}
 
 @router.post("/{semester}/promote")
-def promote_semester(semester : int , session : session):
+def promote_semester(semester : int , faculty : Faculty , session : session):
     if semester not in range(1 , LAST_SEMESTER + 1):
         raise HTTPException(status_code=422 , detail="Semester must be from 1 to 8")
-    students = semester_students(semester , session)
+    students = semester_students(faculty , semester , session)
     if not students:
-        raise HTTPException(status_code=404 , detail=f"No students in semester {semester}")
+        raise HTTPException(status_code=404 , detail=f"No {faculty} students in semester {semester}")
 
     if semester == LAST_SEMESTER:
         for student in students:
@@ -65,10 +66,9 @@ def promote_semester(semester : int , session : session):
             student.status = "GRADUATED"
     else:
         next_semester = semester + 1
-        # Stops two batches from getting mixed in one semester
-        if semester_students(next_semester , session):
-            raise HTTPException(status_code=409 , detail=f"Promote semester {next_semester} first")
-        subjects = semester_subjects(next_semester , session)
+        if semester_students(faculty , next_semester , session):
+            raise HTTPException(status_code=409 , detail=f"Promote {faculty} semester {next_semester} first")
+        subjects = semester_subjects(faculty , next_semester , session)
         for student in students:
             move_student(student , next_semester , subjects , session)
 
