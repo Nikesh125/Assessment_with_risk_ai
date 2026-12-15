@@ -19,7 +19,7 @@ async function request(path, options = {}) {
     const detail = data && data.detail;
     
     if (typeof detail === "string") throw new Error(detail);
-    if (Array.isArray(detail)) throw new Error(detail.map((d) => d.msg).join(", "));
+    if (Array.isArray(detail)) throw new Error(detail.map((d) => String(d.msg).replace(/^Value error, /, "")).join(", "));
     throw new Error("Request failed (" + res.status + ")");
   }
   return data;

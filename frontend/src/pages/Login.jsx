@@ -1,19 +1,64 @@
 import { useState } from "react";
 import { api, saveSession } from "../api.js";
 
-const EMPTY = { role: "STUDENT", record_id: "", email: "", password: "", full_name: "", phone: "", address: "" };
+const EMPTY = {
+  role: "STUDENT", record_id: "", full_name: "", faculty: "BIT",
+  phone: "", address: "", email: "", password: "", confirm: "",
+};
+
+const FACULTIES = ["BIT", "BCA", "BE", "BScCSIT"];
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/;
+const PHONE_RE = /^\+?\d{7,15}$/;
+const ID_RE = /^[A-Za-z0-9]{1,10}$/;
+
+function validate(form, isRegister) {
+  const errors = {};
+  if (!EMAIL_RE.test(form.email.trim())) errors.email = "Enter a valid email, like name@example.com";
+  if (!form.password) errors.password = "Enter your password";
+  if (!isRegister) return errors;
+
+  const who = form.role === "STUDENT" ? "Student" : "Teacher";
+  if (!ID_RE.test(form.record_id.trim())) errors.record_id = `${who} ID can only have letters and numbers (max 10)`;
+  if (!form.full_name.trim()) errors.full_name = "Enter your full name";
+  if (!PHONE_RE.test(form.phone.trim())) errors.phone = "Enter digits only, 7 to 15 numbers (a leading + is fine)";
+  if (!form.address.trim()) errors.address = "Enter your address";
+  if (form.password.length < 8) errors.password = "Password must be at least 8 characters";
+  if (form.confirm !== form.password) errors.confirm = "Passwords do not match";
+  return errors;
+}
+
+function Field({ label, name, error, hint, children }) {
+  return (
+    <div>
+      <label htmlFor={name} className="form-label mb-1">{label}</label>
+      {children}
+      {error ? <div className="invalid-feedback d-block">{error}</div> : hint && <div className="form-text">{hint}</div>}
+    </div>
+  );
+}
 
 export default function Login({ onLogin }) {
   const [isRegister, setIsRegister] = useState(false);
   const [form, setForm] = useState(EMPTY);
+  const [errors, setErrors] = useState({});
+  const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  const change = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  const change = (e) => {
+    let { name, value } = e.target;
+    if (name === "phone") value = value.replace(/[^\d+]/g, "");
+    if (name === "record_id") value = value.replace(/[^A-Za-z0-9]/g, "");
+    setForm({ ...form, [name]: value });
+    if (errors[name]) setErrors({ ...errors, [name]: undefined });
+  };
 
   const toggle = () => {
     setIsRegister(!isRegister);
     setForm(EMPTY);
+    setErrors({});
+    setShowPassword(false);
     setMessage("");
     setError("");
   };
@@ -22,47 +67,117 @@ export default function Login({ onLogin }) {
     e.preventDefault();
     setMessage("");
     setError("");
+    const found = validate(form, isRegister);
+    setErrors(found);
+    if (Object.keys(found).length > 0) return;
+
+    setBusy(true);
     try {
+      const email = form.email.trim().toLowerCase();
       if (isRegister) {
-        const res = await api.post("/auth/register", form);
+        const { confirm, ...rest } = form;
+        const res = await api.post("/auth/register", {
+          ...rest, email,
+          record_id: form.record_id.trim(), full_name: form.full_name.trim(),
+          phone: form.phone.trim(), address: form.address.trim(),
+        });
         setIsRegister(false);
         setForm(EMPTY);
         setMessage(res.message);
       } else {
-        const session = await api.post("/auth/login", { email: form.email, password: form.password });
+        const session = await api.post("/auth/login", { email, password: form.password });
         saveSession(session);
         onLogin(session);
       }
     } catch (err) {
       setError(err.message);
+    } finally {
+      setBusy(false);
     }
   };
 
+  const input = (name, extra = {}) => ({
+    id: name, name, value: form[name], onChange: change,
+    className: `form-control${errors[name] ? " is-invalid" : ""}`, ...extra,
+  });
+
+  const isStudent = form.role === "STUDENT";
+
   return (
-    <div className="container py-5" style={{ maxWidth: 400 }}>
-      <h1 className="h4 mb-3">{isRegister ? "Create account" : "Log in"}</h1>
+    <div className="container py-5" style={{ maxWidth: 460 }}>
+      <h1 className="h4 mb-1">{isRegister ? "Create account" : "Log in"}</h1>
+      <p className="text-muted small mb-3">
+        {isRegister ? "Your account must be approved by the admin before you can log in." : "Student Assessment with Risk Prediction"}
+      </p>
       {error && <div className="alert alert-danger">{error}</div>}
       {message && <div className="alert alert-success">{message}</div>}
 
-      <form onSubmit={submit} className="d-grid gap-2">
+      <form onSubmit={submit} noValidate className="d-grid gap-3">
         {isRegister && (
           <>
             <div>
+              <div className="form-label mb-1">I am a</div>
               {["STUDENT", "TEACHER"].map((r) => (
                 <label key={r} className="me-3">
                   <input type="radio" name="role" value={r} checked={form.role === r} onChange={change} /> {r === "STUDENT" ? "Student" : "Teacher"}
                 </label>
               ))}
             </div>
-            <input className="form-control" name="record_id" placeholder={form.role === "STUDENT" ? "Student ID" : "Teacher ID"} maxLength={10} value={form.record_id} onChange={change} required />
-            <input className="form-control" name="full_name" placeholder="Full name" maxLength={255} value={form.full_name} onChange={change} required />
-            <input className="form-control" name="phone" placeholder="Phone" maxLength={15} value={form.phone} onChange={change} required />
-            <input className="form-control" name="address" placeholder="Address" maxLength={255} value={form.address} onChange={change} required />
+
+            <Field label={isStudent ? "Student ID" : "Teacher ID"} name="record_id" error={errors.record_id}
+              hint="If the admin already added you, use the ID they gave you. Your details below are then taken from their record.">
+              <input {...input("record_id", { maxLength: 10, placeholder: isStudent ? "e.g. S001" : "e.g. T001", autoComplete: "off" })} />
+            </Field>
+
+            <Field label="Full name" name="full_name" error={errors.full_name}>
+              <input {...input("full_name", { maxLength: 255, placeholder: "e.g. Sandesh Shrestha", autoComplete: "name" })} />
+            </Field>
+
+            {isStudent && (
+              <Field label="Faculty" name="faculty">
+                <select {...input("faculty", { className: "form-select" })}>
+                  {FACULTIES.map((f) => <option key={f} value={f}>{f}</option>)}
+                </select>
+              </Field>
+            )}
+
+            <div className="row g-3">
+              <div className="col-sm-6">
+                <Field label="Phone" name="phone" error={errors.phone}>
+                  <input {...input("phone", { type: "tel", inputMode: "tel", maxLength: 15, placeholder: "e.g. 9800000000", autoComplete: "tel" })} />
+                </Field>
+              </div>
+              <div className="col-sm-6">
+                <Field label="Address" name="address" error={errors.address}>
+                  <input {...input("address", { maxLength: 255, placeholder: "e.g. Kathmandu", autoComplete: "street-address" })} />
+                </Field>
+              </div>
+            </div>
           </>
         )}
-        <input className="form-control" type="email" name="email" placeholder="Email" value={form.email} onChange={change} required />
-        <input className="form-control" type="password" name="password" placeholder="Password" minLength={isRegister ? 8 : undefined} value={form.password} onChange={change} required />
-        <button className="btn btn-primary" type="submit">{isRegister ? "Register" : "Log in"}</button>
+
+        <Field label="Email" name="email" error={errors.email}>
+          <input {...input("email", { type: "email", placeholder: "name@example.com", autoComplete: "email" })} />
+        </Field>
+
+        <Field label="Password" name="password" error={errors.password} hint={isRegister ? "At least 8 characters" : undefined}>
+          <div className="input-group has-validation">
+            <input {...input("password", { type: showPassword ? "text" : "password", autoComplete: isRegister ? "new-password" : "current-password" })} />
+            <button type="button" className="btn btn-outline-secondary" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Hide password" : "Show password"}>
+              {showPassword ? "Hide" : "Show"}
+            </button>
+          </div>
+        </Field>
+
+        {isRegister && (
+          <Field label="Confirm password" name="confirm" error={errors.confirm}>
+            <input {...input("confirm", { type: showPassword ? "text" : "password", autoComplete: "new-password" })} />
+          </Field>
+        )}
+
+        <button className="btn btn-primary" type="submit" disabled={busy}>
+          {busy ? "Please wait..." : isRegister ? "Register" : "Log in"}
+        </button>
       </form>
 
       <button className="btn btn-link px-0 mt-2" type="button" onClick={toggle}>

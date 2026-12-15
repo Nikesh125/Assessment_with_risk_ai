@@ -31,7 +31,16 @@ const PAGES = [
 export default function App() {
   const [session, setSession] = useState(getSession);
 
-  if (!session) return <Login onLogin={setSession} />;
+  if (!session) {
+    return (
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<Login onLogin={setSession} />} />
+          <Route path="*" element={<Navigate to="/login" replace />} />
+        </Routes>
+      </BrowserRouter>
+    );
+  }
 
   const pages = PAGES.filter((p) => p.roles.includes(session.user.role));
 
