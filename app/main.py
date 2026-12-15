@@ -39,6 +39,7 @@ app.include_router(user_router)
 app.include_router(risk_router)
 app.include_router(auth_router)
 app.include_router(dashboard_router)
+app.include_router(message_router)
 
 @app.get("/")
 def home():
