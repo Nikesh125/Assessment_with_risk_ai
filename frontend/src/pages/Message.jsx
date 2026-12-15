@@ -1,0 +1,145 @@
+import { useEffect, useState } from "react";
+import { api, getSession } from "../api.js";
+
+const when = (s) => new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s + "Z").toLocaleString();
+const EMPTY = { kind: "CLASS", title: "", body: "", due_date: "" };
+
+export default function Messages() {
+  const isAdmin = getSession()?.user.role === "ADMIN";
+  const [subjects, setSubjects] = useState([]);
+  const [roster, setRoster] = useState([]);
+  const [sent, setSent] = useState([]);
+  const [form, setForm] = useState(EMPTY);
+  const [target, setTarget] = useState("SUBJECT"); // SUBJECT or SEMESTER (admin only)
+  const [subjectId, setSubjectId] = useState("");
+  const [studentId, setStudentId] = useState("");
+  const [semester, setSemester] = useState("1");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  const loadSent = () => api.get("/messages/sent").then(setSent).catch((e) => setError(e.message));
+
+  useEffect(() => {
+    api.get("/subjects/").then(setSubjects).catch((e) => setError(e.message));
+    api.get("/messages/sent").then(setSent).catch((e) => setError(e.message));
+  }, []);
+
+  const change = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+
+  const chooseSubject = (e) => {
+    const id = e.target.value;
+    setSubjectId(id);
+    setStudentId("");
+    setRoster([]);
+    if (id) api.get(`/attendance/roster/${id}`).then(setRoster).catch((err) => setError(err.message));
+  };
+
+  const send = async (e) => {
+    e.preventDefault();
+    setMessage("");
+    setError("");
+    const body = {
+      kind: form.kind,
+      title: form.title,
+      body: form.body,
+      due_date: form.kind === "ASSIGNMENT" && form.due_date ? form.due_date : null,
+    };
+    if (target === "SEMESTER") body.semester = Number(semester);
+    else {
+      body.subject_id = Number(subjectId);
+      if (studentId) body.student_id = Number(studentId);
+    }
+    setBusy(true);
+    try {
+      const res = await api.post("/messages/", body);
+      setMessage(`Sent to ${res.sent} student${res.sent === 1 ? "" : "s"}.`);
+      setForm(EMPTY);
+      await loadSent();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div>
+      <h1>Messages</h1>
+      {error && <div className="alert alert-danger">{error}</div>}
+      {message && <div className="alert alert-success">{message}</div>}
+
+      <form onSubmit={send} className="d-grid gap-2 mb-4" style={{ maxWidth: 640 }}>
+        <div className="row g-2">
+          <div className="col-sm-5">
+            <select className="form-select" name="kind" value={form.kind} onChange={change} aria-label="Type">
+              <option value="CLASS">Class announcement</option>
+              <option value="ASSIGNMENT">Assignment</option>
+            </select>
+          </div>
+          {isAdmin && (
+            <div className="col-sm-7">
+              <select className="form-select" value={target} onChange={(e) => setTarget(e.target.value)} aria-label="Send to">
+                <option value="SUBJECT">One subject's students</option>
+                <option value="SEMESTER">A whole semester</option>
+              </select>
+            </div>
+          )}
+        </div>
+
+        {target === "SEMESTER" ? (
+          <select className="form-select" value={semester} onChange={(e) => setSemester(e.target.value)} aria-label="Semester">
+            {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>Semester {n}</option>)}
+          </select>
+        ) : (
+          <div className="row g-2">
+            <div className="col-sm-6">
+              <select className="form-select" value={subjectId} onChange={chooseSubject} required aria-label="Subject">
+                <option value="">Choose a subject</option>
+                {subjects.map((s) => <option key={s.id} value={s.id}>{s.sub_id} - {s.name}</option>)}
+              </select>
+            </div>
+            <div className="col-sm-6">
+              <select className="form-select" value={studentId} onChange={(e) => setStudentId(e.target.value)} disabled={!subjectId} aria-label="Student">
+                <option value="">Everyone in the class</option>
+                {roster.map((s) => <option key={s.id} value={s.id}>{s.s_id} - {s.full_name}</option>)}
+              </select>
+            </div>
+          </div>
+        )}
+
+        <input className="form-control" name="title" placeholder="Title" maxLength={255} value={form.title} onChange={change} required />
+        <textarea className="form-control" name="body" rows={4} placeholder="Message" maxLength={2000} value={form.body} onChange={change} required />
+        {form.kind === "ASSIGNMENT" && (
+          <label className="small text-muted">Due date (optional)
+            <input className="form-control" type="date" name="due_date" value={form.due_date} onChange={change} />
+          </label>
+        )}
+        <div><button className="btn btn-primary" type="submit" disabled={busy}>{busy ? "Sending..." : "Send message"}</button></div>
+      </form>
+
+      <h2 className="h5">Sent messages</h2>
+      {sent.length === 0 ? (
+        <p className="text-muted">You have not sent any messages yet.</p>
+      ) : (
+        <div className="table-responsive">
+          <table className="table table-sm align-middle">
+            <thead><tr><th>Type</th><th>Title</th><th>To</th><th>Students</th><th>Due</th><th>Sent</th></tr></thead>
+            <tbody>
+              {sent.map((m, i) => (
+                <tr key={i}>
+                  <td><span className={`tag ${m.kind === "ASSIGNMENT" ? "tag-warn" : "tag-neutral"}`}>{m.kind === "ASSIGNMENT" ? "Assignment" : "Class"}</span></td>
+                  <td>{m.title}</td>
+                  <td>{m.sub_id ?? `Semester ${m.semester}`}</td>
+                  <td>{m.recipients}</td>
+                  <td>{m.due_date ?? "-"}</td>
+                  <td>{when(m.created_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

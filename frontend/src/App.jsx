@@ -11,6 +11,8 @@ import Grades from "./pages/Grades.jsx";
 import Approvals from "./pages/Approvals.jsx";
 import Risk from "./pages/Risk.jsx";
 import MyProgress from "./pages/MyProgress.jsx";
+import Inbox from "./pages/Inbox.jsx";
+import Messages from "./pages/Message.jsx";
 
 const PAGES = [
   { path: "/students", label: "Students", element: <Students />, roles: ["ADMIN"] },
@@ -21,7 +23,9 @@ const PAGES = [
   { path: "/grades", label: "Grades", element: <Grades />, roles: ["ADMIN", "TEACHER"] },
   { path: "/approvals", label: "Approvals", element: <Approvals />, roles: ["ADMIN"] },
   { path: "/me", label: "My progress", render: (user) => <MyProgress user={user} />, roles: ["STUDENT"] },
+  { path: "/inbox", label: "Inbox", render: (user) => <Inbox user={user} />, roles: ["STUDENT"] },
   { path: "/risk", label: "Risk prediction", element: <Risk />, roles: ["ADMIN", "TEACHER"] },
+  { path: "/messages", label: "Messages", element: <Messages />, roles: ["ADMIN", "TEACHER"] },
 ];
 
 export default function App() {
