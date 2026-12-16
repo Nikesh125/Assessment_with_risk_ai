@@ -8,6 +8,7 @@ from sqlmodel import Session , col , select
 
 from app.database import get_session
 from app.models import Enrollment , Message , Student , Subject , Teacher , User
+from app.routes.risk import risk_row
 from app.security import require_role
 
 router = APIRouter(prefix="/messages" , tags=["Messages"])
@@ -67,11 +68,11 @@ def inbox(db : session , user : User = Depends(require_role("STUDENT"))):
     rows = db.exec(select(Message).where(Message.student_id == user.student_id).order_by(col(Message.created_at).desc())).all()
 
     names : dict = {}
-    def sender_name(sender_id : int) -> str:
+    def sender_info(sender_id : int) -> tuple:
         if sender_id not in names:
             sender = db.get(User , sender_id)
             teacher = db.get(Teacher , sender.teacher_id) if sender and sender.teacher_id else None
-            names[sender_id] = teacher.full_name if teacher else "Admin"
+            names[sender_id] = (teacher.full_name if teacher else "Admin" , sender is not None and sender.role == "ADMIN")
         return names[sender_id]
 
     subjects : dict = {}
@@ -87,7 +88,7 @@ def inbox(db : session , user : User = Depends(require_role("STUDENT"))):
         subject = subject_of(m.subject_id)
         result.append({
             "id" : m.id , "kind" : m.kind , "title" : m.title , "body" : m.body , "due_date" : m.due_date ,
-            "created_at" : m.created_at , "semester" : m.semester , "sender_name" : sender_name(m.sender_id) ,
+            "created_at" : m.created_at , "semester" : m.semester , "sender_name" : sender_info(m.sender_id)[0] , "from_admin" : sender_info(m.sender_id)[1] ,
             "sub_id" : subject.sub_id if subject else None , "subject_name" : subject.name if subject else None ,
         })
     return result
@@ -98,7 +99,7 @@ def sent(db : session , user : User = Depends(staff)):
 
     groups : dict = {}
     for m in rows:
-        key = (m.kind , m.title , m.body , m.subject_id , m.semester , m.due_date)
+        key = (m.kind , m.title , "" if m.kind == "WARNING" else m.body , m.subject_id , m.semester , m.due_date)
         if key in groups:
             groups[key]["recipients"] += 1
             continue
@@ -108,3 +109,38 @@ def sent(db : session , user : User = Depends(staff)):
             "semester" : m.semester , "sub_id" : subject.sub_id if subject else None , "recipients" : 1 ,
         }
     return list(groups.values())
+
+WARNING_TITLE = "Special Notice: Regarding upcoming board examinations"
+WARNING_BODY = (
+    "Dear {name}, your teachers and the administration would like to see you succeed in the upcoming board exams. "
+    "Based on your recent progress, you may need extra effort to pass. We strongly encourage you to meet your subject teachers, "
+    "attend all remaining classes and begin focused revision as soon as possible. Please do not hesitate to ask for help.\n\n"
+    "From College Admin"
+)
+
+@router.post("/warn-at-risk")
+def warn_at_risk(db : session , user : User = Depends(require_role("ADMIN"))):
+    students = db.exec(select(Student).where(Student.status == "ENROLLED" , col(Student.semester).is_not(None))).all()
+    warned = 0
+    already_warned = 0
+    for student in students:
+        subjects = db.exec(
+            select(Subject)
+            .join(Enrollment , Enrollment.subject_id == Subject.id)
+            .where(Enrollment.student_id == student.id , Enrollment.is_active == True)
+        ).all()
+        if not any(risk_row(student , subject , db)["status"] == "AT_RISK" for subject in subjects):
+            continue
+
+        before = db.exec(select(Message).where(Message.student_id == student.id , Message.kind == "WARNING" , Message.semester == student.semester)).first()
+        if before is not None:
+            already_warned += 1
+            continue
+
+        db.add(Message(
+            student_id=student.id , sender_id=user.id , semester=student.semester , kind="WARNING" ,
+            title=WARNING_TITLE , body=WARNING_BODY.format(name=student.full_name) ,
+        ))
+        warned += 1
+    db.commit()
+    return {"warned" : warned , "already_warned" : already_warned}

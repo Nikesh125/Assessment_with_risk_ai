@@ -3,6 +3,7 @@ import { api, getSession } from "../api.js";
 
 const when = (s) => new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s + "Z").toLocaleString();
 const EMPTY = { kind: "CLASS", title: "", body: "", due_date: "" };
+const LOOK = { ASSIGNMENT: ["tag-warn", "Assignment"], WARNING: ["tag-danger", "Notice"], CLASS: ["tag-neutral", "Class"] };
 
 export default function Messages() {
   const isAdmin = getSession()?.user.role === "ADMIN";
@@ -10,7 +11,7 @@ export default function Messages() {
   const [roster, setRoster] = useState([]);
   const [sent, setSent] = useState([]);
   const [form, setForm] = useState(EMPTY);
-  const [target, setTarget] = useState("SUBJECT"); // SUBJECT or SEMESTER (admin only)
+  const [target, setTarget] = useState("SUBJECT");
   const [subjectId, setSubjectId] = useState("");
   const [studentId, setStudentId] = useState("");
   const [semester, setSemester] = useState("1");
@@ -63,11 +64,30 @@ export default function Messages() {
     }
   };
 
+  const warn = async () => {
+    if (!window.confirm("Send the board exam notice to every student predicted to fail?")) return;
+    setMessage("");
+    setError("");
+    try {
+      const res = await api.post("/messages/warn-at-risk", {});
+      setMessage(`Notice sent to ${res.warned} student${res.warned === 1 ? "" : "s"}. ${res.already_warned} already had one.`);
+      await loadSent();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
   return (
     <div>
       <h1>Messages</h1>
       {error && <div className="alert alert-danger">{error}</div>}
       {message && <div className="alert alert-success">{message}</div>}
+
+      {isAdmin && (
+        <div className="mb-4">
+          <button className="btn btn-outline-danger" type="button" onClick={warn}>Warn at-risk students</button>
+        </div>
+      )}
 
       <form onSubmit={send} className="d-grid gap-2 mb-4" style={{ maxWidth: 640 }}>
         <div className="row g-2">
@@ -126,16 +146,19 @@ export default function Messages() {
           <table className="table table-sm align-middle">
             <thead><tr><th>Type</th><th>Title</th><th>To</th><th>Students</th><th>Due</th><th>Sent</th></tr></thead>
             <tbody>
-              {sent.map((m, i) => (
-                <tr key={i}>
-                  <td><span className={`tag ${m.kind === "ASSIGNMENT" ? "tag-warn" : "tag-neutral"}`}>{m.kind === "ASSIGNMENT" ? "Assignment" : "Class"}</span></td>
-                  <td>{m.title}</td>
-                  <td>{m.sub_id ?? `Semester ${m.semester}`}</td>
-                  <td>{m.recipients}</td>
-                  <td>{m.due_date ?? "-"}</td>
-                  <td>{when(m.created_at)}</td>
-                </tr>
-              ))}
+              {sent.map((m, i) => {
+                const [cls, label] = LOOK[m.kind] || LOOK.CLASS;
+                return (
+                  <tr key={i}>
+                    <td><span className={`tag ${cls}`}>{label}</span></td>
+                    <td>{m.title}</td>
+                    <td>{m.sub_id ?? `Semester ${m.semester}`}</td>
+                    <td>{m.recipients}</td>
+                    <td>{m.due_date ?? "-"}</td>
+                    <td>{when(m.created_at)}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

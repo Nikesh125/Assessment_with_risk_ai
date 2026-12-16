@@ -17,7 +17,6 @@ const SLICES = [
   { key: "absent", label: "Absent", color: "var(--danger)" },
 ];
 
-// Pie chart drawn with plain SVG, so no chart library is needed
 function AttendancePie({ data }) {
   const [choice, setChoice] = useState("all");
   if (!data) return null;
@@ -84,8 +83,8 @@ export default function MyProgress({ user }) {
   useEffect(() => {
     if (!user.student_id) return;
     api.get(`/risk/student/${user.student_id}`).then(setData).catch((e) => setError(e.message));
+    api.get("/dashboard/me").then(setAttendance).catch(() => {}); 
   }, [user.student_id]);
-  api.get("/dashboard/me").then(setAttendance).catch(() => {}); 
 
   if (!user.student_id) return <div className="alert alert-warning">Your account is not linked to a student record. Contact the admin.</div>;
   if (error) return <div className="alert alert-danger">{error}</div>;

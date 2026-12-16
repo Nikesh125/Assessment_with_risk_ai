@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
 
-const KINDS = { CLASS: ["tag-neutral", "Class"], ASSIGNMENT: ["tag-warn", "Assignment"] };
-const FILTERS = [["ALL", "All"], ["CLASS", "Classes"], ["ASSIGNMENT", "Assignments"]];
-const today = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in local time
+const KINDS = {
+  CLASS: ["tag-neutral", "Class"],
+  ASSIGNMENT: ["tag-warn", "Assignment"],
+  WARNING: ["tag-danger", "Important"],
+};
+const FILTERS = [["ALL", "All"], ["CLASS", "Classes"], ["ASSIGNMENT", "Assignments"], ["WARNING", "Notices"]];
+const today = () => new Date().toLocaleDateString("en-CA");
 
-// The server may send times without a zone, treat those as UTC
 const when = (s) => new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s + "Z").toLocaleString();
 
 export default function Inbox({ user }) {
@@ -23,7 +26,9 @@ export default function Inbox({ user }) {
         setMessages(rows);
         try {
           if (rows.length) localStorage.setItem(seenKey, rows.map((m) => m.created_at).sort().at(-1));
-        } catch { /* storage can be blocked, the page still works */ }
+        } catch {
+          return;
+        }
       })
       .catch((e) => setError(e.message));
   }, [seenKey]);
@@ -31,7 +36,9 @@ export default function Inbox({ user }) {
   if (error) return <div className="alert alert-danger">{error}</div>;
   if (!messages) return <p className="text-muted">Loading...</p>;
 
-  const shown = messages.filter((m) => filter === "ALL" || m.kind === filter);
+  const shown = messages
+    .filter((m) => filter === "ALL" || m.kind === filter)
+    .sort((a, b) => Number(b.from_admin) - Number(a.from_admin));
   const unread = messages.filter((m) => m.created_at > seen).length;
 
   return (
@@ -57,8 +64,9 @@ export default function Inbox({ user }) {
             const [cls, label] = KINDS[m.kind] || KINDS.CLASS;
             const overdue = m.kind === "ASSIGNMENT" && m.due_date && m.due_date < today();
             return (
-              <div className="stat" key={m.id}>
+              <div className={m.from_admin ? "stat border-danger border-2 bg-danger-subtle" : "stat"} key={m.id}>
                 <div className="d-flex flex-wrap align-items-center gap-2 mb-1">
+                  {m.from_admin && <span className="tag tag-danger">Admin</span>}
                   <span className={`tag ${cls}`}>{label}</span>
                   {m.created_at > seen && <span className="tag tag-good">New</span>}
                   <strong>{m.title}</strong>
