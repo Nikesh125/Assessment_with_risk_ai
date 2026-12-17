@@ -82,7 +82,11 @@ export default function Teachers() {
               <td>{t.t_id}</td><td>{t.full_name}</td><td>{t.email}</td><td>{t.phone}</td>
               <td><span className={`tag ${tagFor(t.status)}`}>{t.status}</span></td>
               <td className="text-end">
-                <button className="btn btn-sm btn-outline-secondary me-1" onClick={() => startEdit(t)}>Edit</button>
+                {t.status === "PENDING" ? (
+                  <span className="small text-muted me-2">Approve in Approvals</span>
+                ) : (
+                  <button className="btn btn-sm btn-outline-secondary me-1" onClick={() => startEdit(t)}>Edit</button>
+                )}
                 <button className="btn btn-sm btn-outline-danger" onClick={() => remove(t)}>Delete</button>
               </td>
             </tr>

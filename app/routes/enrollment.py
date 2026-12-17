@@ -29,6 +29,17 @@ def create_enrollments(new_enrollment : Enrollment , session : session) -> Enrol
     if session.get(Subject , new_enrollment.subject_id) is None:
         raise HTTPException(status_code=404 , detail="Subject not found")
     
+    existing = session.get(Enrollment , (new_enrollment.student_id , new_enrollment.subject_id))
+    if existing is not None:
+        if existing.is_active:
+            raise HTTPException(status_code=409 , detail="The Student is already enrolled in the subject")
+        existing.is_active = True
+        session.add(existing)
+        session.commit()
+        session.refresh(existing)
+        return existing
+
+    new_enrollment.is_active = True
     session.add(new_enrollment)
     
     try:
