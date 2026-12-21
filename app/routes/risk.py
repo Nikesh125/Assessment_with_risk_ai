@@ -74,9 +74,12 @@ def student_risk(student_id : int , session : session , user : User = Depends(ge
     query = select(Subject).join(Enrollment , Enrollment.subject_id == Subject.id).where(Enrollment.student_id == student_id , Enrollment.is_active == True)
     if user.role == "TEACHER":
         query = query.where(Subject.teacher_id == user.teacher_id)
+    subjects = session.exec(query).all()
+    if user.role == "TEACHER" and not subjects:
+        raise HTTPException(status_code=403 , detail="This student is not in any of your subjects")
     return {
         "student" : {"id" : student.id , "s_id" : student.s_id , "full_name" : student.full_name , "email" : student.email , "semester" : student.semester , "status" : student.status} ,
-        "subjects" : [risk_row(student , subject , session) for subject in session.exec(query).all()] ,
+        "subjects" : [risk_row(student , subject , session) for subject in subjects] ,
     }
 
 @router.get("/overview")
