@@ -6,8 +6,10 @@ from sqlmodel import Session , select
 
 from app.database import get_session
 from app.models.student import Student
+from app.models.user import User
 
 from app.security import require_role
+from app.validation import clean_person
 
 router = APIRouter(prefix="/students" , tags=["Students"] , dependencies=[Depends(require_role("ADMIN"))])
 session = Annotated[Session , Depends(get_session)]
@@ -23,6 +25,7 @@ def list_students(session : session) -> list[Student]:
 def create_student(new_student : Student , session : session) -> Student:
     if new_student.status not in VALID_STATUS:
         raise HTTPException(status_code=422 , detail="Status must be ENROLLED, DROPPED, SUSPENDED or GRADUATED")
+    new_student = Student(**clean_person(new_student.model_dump(exclude_unset=True) , "s_id" , True))
     session.add(new_student)
     try:
         session.commit()
@@ -46,7 +49,7 @@ def update_student(student_id : int , updated : Student , session : session) -> 
     
     if not studentInfo:
         raise HTTPException(status_code=404 , detail="Student not found")
-    new_info = updated.model_dump(exclude_unset=True , exclude={"id"})
+    new_info = clean_person(updated.model_dump(exclude_unset=True) , "s_id" , False)
     if "status" in new_info and new_info["status"] not in VALID_STATUS:
         raise HTTPException(status_code=422 , detail="Status must be ENROLLED, DROPPED, SUSPENDED or GRADUATED")
     studentInfo.sqlmodel_update(new_info)
@@ -67,6 +70,8 @@ def delete_student(student_id : int , session : session):
     if not studentInfo:
         raise HTTPException(status_code=404 , detail="Student not found")
     
+    if session.exec(select(User).where(User.student_id == student_id)).first():
+        raise HTTPException(status_code=409 , detail="This student has a login account. Use Reject in Approvals if they are pending, otherwise set the status to DROPPED")
     session.delete(studentInfo)
     try:
         session.commit()

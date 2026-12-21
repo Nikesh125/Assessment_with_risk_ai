@@ -48,6 +48,7 @@ export default function Students() {
     setError("");
     try {
       await api.del(`/students/${id}`);
+      if (editingId === id) { setEditingId(null); setForm(EMPTY); }
       load();
     } catch (err) {
       setError(err.message);
@@ -97,9 +98,9 @@ export default function Students() {
                 ) : (
                   <button className="btn btn-sm btn-outline-secondary me-1" onClick={() => startEdit(s)}>Edit</button>
                 )}
-                <button className={`btn btn-sm ${confirmId === s.id ? "btn-danger" : "btn-outline-danger"}`} onClick={() => askDelete(s.id)}>
+                {s.status !== "PENDING" && <button className={`btn btn-sm ${confirmId === s.id ? "btn-danger" : "btn-outline-danger"}`} onClick={() => askDelete(s.id)}>
                   {confirmId === s.id ? "Sure?" : "Delete"}
-                </button>
+                </button>}
               </td>
             </tr>
           ))}

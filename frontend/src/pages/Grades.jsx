@@ -57,9 +57,9 @@ export default function Grades() {
     setMessage("");
     setError("");
     setSaving(true);
-    const teacherId = subjects.find((s) => s.id === Number(subjectId))?.teacher_id;
     const done = [...graded];
     let count = 0;
+    let failed = false;
     for (const s of roster) {
       const { midterm, final } = marks[s.id];
       const exists = done.includes(s.id);
@@ -70,7 +70,6 @@ export default function Grades() {
         midterm_marks: toNumber(midterm),
         final_marks: toNumber(final),
       };
-      if (teacherId) body.graded_by = teacherId;
       try {
         if (exists) await api.put(`/grades/${s.id}/${subjectId}`, body);
         else {
@@ -80,11 +79,13 @@ export default function Grades() {
         count += 1;
       } catch (err) {
         setError(`${s.full_name}: ${err.message}`);
+        failed = true;
         break;
       }
     }
     setGraded(done);
-    setMessage(`Saved ${count} grades`);
+    if (!failed) setMessage(`Saved ${count} grades`);
+    else if (count > 0) setMessage(`Saved ${count} grades before the error`);
     setSaving(false);
   };
 

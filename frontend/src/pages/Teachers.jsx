@@ -87,7 +87,7 @@ export default function Teachers() {
                 ) : (
                   <button className="btn btn-sm btn-outline-secondary me-1" onClick={() => startEdit(t)}>Edit</button>
                 )}
-                <button className="btn btn-sm btn-outline-danger" onClick={() => remove(t)}>Delete</button>
+                {t.status !== "PENDING" && <button className="btn btn-sm btn-outline-danger" onClick={() => remove(t)}>Delete</button>}
               </td>
             </tr>
           ))}

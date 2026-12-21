@@ -1,4 +1,5 @@
 import datetime
+import math
 
 from typing import Annotated
 
@@ -27,7 +28,7 @@ def check_access(student_id : int , subject_id : int , user : User , session : S
 
 def check_marks(grade : Grade):
     for marks in (grade.midterm_marks , grade.final_marks):
-        if marks is not None and (marks < 0 or marks > 100):
+        if marks is not None and (not math.isfinite(marks) or marks < 0 or marks > 100):
             raise HTTPException(status_code=422 , detail="Marks must be from 0 to 100")
 
 def get_record(student_id : int , subject_id : int , session : Session) -> Grade:
@@ -42,15 +43,17 @@ def list_grades(session : session) -> list[Grade]:
 
 @router.post("/")
 def create_grade(new_grade : Grade , session : session , user : User = Depends(staff)) -> Grade:
-    if session.get(Student , new_grade.student_id) is None:
+    student = session.get(Student , new_grade.student_id)
+    if student is None:
         raise HTTPException(status_code=404 , detail="Student not found")
+    if student.status != "ENROLLED":
+        raise HTTPException(status_code=409 , detail="Only ENROLLED students can be graded")
     check_access(new_grade.student_id , new_grade.subject_id , user , session)
     enrollment = session.get(Enrollment , (new_grade.student_id , new_grade.subject_id))
     if enrollment is None or not enrollment.is_active:
         raise HTTPException(status_code=404 , detail="The student is not currently enrolled in the subject")
     check_marks(new_grade)
 
-    # The server decides who graded and when, not the browser
     new_grade.graded_by = user.teacher_id if user.role == "TEACHER" else session.get(Subject , new_grade.subject_id).teacher_id
     new_grade.graded_at = datetime.datetime.now(datetime.timezone.utc)
 
@@ -103,6 +106,8 @@ def update_grade(student_id : int , subject_id : int , updated : Grade , session
     check_marks(grade)
     if user.role == "TEACHER":
         grade.graded_by = user.teacher_id
+    else:
+        grade.graded_by = session.get(Subject , subject_id).teacher_id
     grade.graded_at = datetime.datetime.now(datetime.timezone.utc)
 
     session.add(grade)

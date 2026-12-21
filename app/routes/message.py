@@ -3,7 +3,7 @@ import datetime
 from typing import Annotated , Literal
 
 from fastapi import APIRouter , Depends , HTTPException
-from pydantic import BaseModel , Field
+from pydantic import BaseModel , Field , field_validator
 from sqlmodel import Session , col , select
 
 from app.database import get_session
@@ -23,6 +23,15 @@ class NewMessage(BaseModel):
     subject_id : int | None = None
     semester : int | None = Field(default=None , ge=1 , le=8)
     student_id : int | None = None
+    faculty : Literal["BIT" , "BCA" , "BE" , "BScCSIT"] | None = None
+
+    @field_validator("title" , "body")
+    @classmethod
+    def not_blank(cls , value : str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("This field cannot be blank")
+        return value
 
 def find_recipients(data : NewMessage , user : User , db : Session) -> list[Student]:
     if data.subject_id is not None:
@@ -47,7 +56,9 @@ def find_recipients(data : NewMessage , user : User , db : Session) -> list[Stud
         raise HTTPException(status_code=403 , detail="Choose one of your subjects")
     if data.semester is None:
         raise HTTPException(status_code=422 , detail="Choose a subject or a semester")
-    return db.exec(select(Student).where(Student.semester == data.semester , Student.status == "ENROLLED")).all()
+    if data.faculty is None:
+        raise HTTPException(status_code=422 , detail="Choose a faculty for a semester message")
+    return db.exec(select(Student).where(Student.semester == data.semester , Student.faculty == data.faculty , Student.status == "ENROLLED")).all()
 
 @router.post("/")
 def send_message(data : NewMessage , db : session , user : User = Depends(staff)):

@@ -5,7 +5,7 @@ from pydantic import field_validator
 from sqlmodel import Field , SQLModel
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$")
-PHONE_RE = re.compile(r"^\+?\d{7,15}$")
+PHONE_RE = re.compile(r"^(\+\d{7,14}|\d{7,15})$")
 ID_RE = re.compile(r"^[A-Za-z0-9]{1,10}$")
 
 class RegisterData(SQLModel):
@@ -24,7 +24,7 @@ class RegisterData(SQLModel):
         value = value.strip()
         if not ID_RE.match(value):
             raise ValueError("ID can only have letters and numbers")
-        return value
+        return value.upper()
 
     @field_validator("email")
     @classmethod
@@ -39,7 +39,7 @@ class RegisterData(SQLModel):
     def check_phone(cls , value : str) -> str:
         value = value.strip()
         if not PHONE_RE.match(value):
-            raise ValueError("Phone must be 7 to 15 digits")
+            raise ValueError("Phone must be 7 to 15 digits (a + may start it)")
         return value
 
     @field_validator("full_name" , "address")

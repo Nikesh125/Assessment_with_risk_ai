@@ -6,8 +6,10 @@ from sqlmodel import Session , select
 
 from app.database import get_session
 from app.models.teacher import Teacher
+from app.models.user import User
 
 from app.security import require_role
+from app.validation import clean_person
 
 router = APIRouter(prefix="/teachers" , tags=["Teachers"] , dependencies=[Depends(require_role("ADMIN"))])
 session = Annotated[Session , Depends(get_session)]
@@ -23,6 +25,7 @@ def list_teachers(session : session) -> list[Teacher]:
 def create_teacher(new_teacher : Teacher , session : session) -> Teacher:
     if new_teacher.status not in VALID_STATUS:
         raise HTTPException(status_code=422 , detail="Status must be ACTIVE, ON_LEAVE, SUSPENDED, RESIGNED or RETIRED")
+    new_teacher = Teacher(**clean_person(new_teacher.model_dump(exclude_unset=True) , "t_id" , True))
     session.add(new_teacher)
     try:
         session.commit()
@@ -46,7 +49,7 @@ def update_teacher(teacher_id : int , updated : Teacher , session : session) -> 
     
     if not teacherInfo:
         raise HTTPException(status_code=404 , detail="Teacher not found")
-    new_info = updated.model_dump(exclude_unset=True , exclude={"id"})
+    new_info = clean_person(updated.model_dump(exclude_unset=True) , "t_id" , False)
     if "status" in new_info and new_info["status"] not in VALID_STATUS:
         raise HTTPException(status_code=422 , detail="Status must be ACTIVE, ON_LEAVE, SUSPENDED, RESIGNED or RETIRED")
     teacherInfo.sqlmodel_update(new_info)
@@ -67,6 +70,8 @@ def delete_teacher(teacher_id : int , session : session):
     if not teacherInfo:
         raise HTTPException(status_code=404 , detail="Teacher not found")
     
+    if session.exec(select(User).where(User.teacher_id == teacher_id)).first():
+        raise HTTPException(status_code=409 , detail="This teacher has a login account. Use Reject in Approvals if they are pending, otherwise set the status to RESIGNED")
     session.delete(teacherInfo)
     try:
         session.commit()

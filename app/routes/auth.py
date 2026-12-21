@@ -8,7 +8,7 @@ from sqlmodel import Session , select
 from app.database import get_session
 from app.models import Student , Teacher , User
 from app.schemas.auth import LoginData , RegisterData
-from app.security import create_token , get_current_user , hash_password , verify_password
+from app.security import create_token , get_current_user , hash_password , is_blocked , verify_password
 
 router = APIRouter(prefix="/auth" , tags=["Auth"])
 session = Annotated[Session , Depends(get_session)]
@@ -19,7 +19,7 @@ def public_user(user : User) -> dict:
 @router.post("/register")
 def register(data : RegisterData , session : session):
     email = data.email.strip().lower()
-    record_id = data.record_id.strip()
+    record_id = data.record_id.strip().upper()
     is_student = data.role == "STUDENT"
     model = Student if is_student else Teacher
     code_column = Student.s_id if is_student else Teacher.t_id
@@ -27,9 +27,9 @@ def register(data : RegisterData , session : session):
     if session.exec(select(User).where(User.email == email)).first():
         raise HTTPException(status_code=409 , detail="An account with this email already exists")
 
-    record = session.exec(select(model).where(code_column == record_id , func.lower(model.email) == email)).first()
+    record = session.exec(select(model).where(func.upper(code_column) == record_id , func.lower(model.email) == email)).first()
     if record is None:
-        if session.exec(select(model).where((code_column == record_id) | (func.lower(model.email) == email))).first():
+        if session.exec(select(model).where((func.upper(code_column) == record_id) | (func.lower(model.email) == email))).first():
             raise HTTPException(status_code=409 , detail="This ID or email is already used. Contact the admin")
         record = model(email=email , full_name=data.full_name.strip() , phone=data.phone.strip() , address=data.address.strip() , status="PENDING")
         if is_student:
@@ -62,6 +62,8 @@ def login(data : LoginData , session : session):
         raise HTTPException(status_code=403 , detail="Your account is waiting for admin approval")
     if user.status != "ACTIVE":
         raise HTTPException(status_code=403 , detail="Your account was rejected. Contact the admin")
+    if is_blocked(user , session):
+        raise HTTPException(status_code=403 , detail="Your account is suspended. Contact the admin")
     return {"token" : create_token(user) , "user" : public_user(user)}
 
 @router.get("/me")
