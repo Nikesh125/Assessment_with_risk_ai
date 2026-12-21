@@ -70,7 +70,6 @@ def delete_enrollment(student_id : int , subject_id : int , session : session):
     if not enrollment_info:
         raise HTTPException(status_code=404 , detail="Enrollment information not found")
     
-    # Keep the row so the student's old attendance and grades are not orphaned
     enrollment_info.is_active = False
     session.add(enrollment_info)
     session.commit()

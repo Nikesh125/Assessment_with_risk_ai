@@ -11,8 +11,6 @@ def bad(message : str):
     raise HTTPException(status_code=422 , detail=message)
 
 def clean_person(data : dict , code_field : str , is_new : bool) -> dict:
-    """Checks and tidies the fields an admin can send for a student or teacher.
-    `data` only has to hold the fields being changed (for a PUT)."""
     data = dict(data)
     data.pop("id" , None)
     for field in ("full_name" , "address" , "phone" , "email" , code_field):
