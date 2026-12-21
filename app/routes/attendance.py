@@ -1,3 +1,4 @@
+import datetime
 from typing import Annotated
 
 from fastapi import APIRouter , Depends , HTTPException
@@ -48,6 +49,7 @@ def list_attendance(session : session) -> list[Attendance]:
 
 @router.post("/")
 def create_attendance(new_attendance : Attendance , session : session , user : User = Depends(staff)) -> Attendance:
+    new_attendance.id = None
     check_subject_access(new_attendance.subject_id , user , session)
     validate_attendance(new_attendance , session)
     session.add(new_attendance)
@@ -88,6 +90,13 @@ def class_roster(subject_id : int , session : session , user : User = Depends(st
 @router.post("/bulk")
 def bulk_attendance(data : BulkAttendance , session : session , user : User = Depends(staff)):
     check_subject_access(data.subject_id , user , session)
+    if not data.marks:
+        raise HTTPException(status_code=422 , detail="No attendance marks were sent")
+    if data.attendance_date > datetime.date.today() + datetime.timedelta(days=1):
+        raise HTTPException(status_code=422 , detail="Attendance cannot be marked for a future date")
+    ids = [mark.student_id for mark in data.marks]
+    if len(ids) != len(set(ids)):
+        raise HTTPException(status_code=422 , detail="A student appears more than once in the list")
 
     query = select(Attendance).where(Attendance.subject_id == data.subject_id , Attendance.attendance_date == data.attendance_date)
     existing = {record.student_id : record for record in session.exec(query).all()}

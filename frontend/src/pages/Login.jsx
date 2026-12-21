@@ -8,7 +8,7 @@ const EMPTY = {
 
 const FACULTIES = ["BIT", "BCA", "BE", "BScCSIT"];
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/;
-const PHONE_RE = /^\+?\d{7,15}$/;
+const PHONE_RE = /^(\+\d{7,14}|\d{7,15})$/;
 const ID_RE = /^[A-Za-z0-9]{1,10}$/;
 
 function validate(form, isRegister) {
@@ -75,12 +75,13 @@ export default function Login({ onLogin }) {
     try {
       const email = form.email.trim().toLowerCase();
       if (isRegister) {
-        const { confirm, ...rest } = form;
-        const res = await api.post("/auth/register", {
-          ...rest, email,
+        const payload = {
+          ...form, email,
           record_id: form.record_id.trim(), full_name: form.full_name.trim(),
           phone: form.phone.trim(), address: form.address.trim(),
-        });
+        };
+        delete payload.confirm;
+        const res = await api.post("/auth/register", payload);
         setIsRegister(false);
         setForm(EMPTY);
         setMessage(res.message);

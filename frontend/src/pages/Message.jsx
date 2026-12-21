@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, getSession } from "../api.js";
 
 const when = (s) => new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s + "Z").toLocaleString();
+const FACULTIES = ["BIT", "BCA", "BE", "BScCSIT"];
 const EMPTY = { kind: "CLASS", title: "", body: "", due_date: "" };
 const LOOK = { ASSIGNMENT: ["tag-warn", "Assignment"], WARNING: ["tag-danger", "Notice"], CLASS: ["tag-neutral", "Class"] };
 
@@ -15,6 +16,9 @@ export default function Messages() {
   const [subjectId, setSubjectId] = useState("");
   const [studentId, setStudentId] = useState("");
   const [semester, setSemester] = useState("1");
+  const [faculty, setFaculty] = useState("BIT");
+  const [warning, setWarning] = useState(false);
+  const latest = useRef("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -33,7 +37,8 @@ export default function Messages() {
     setSubjectId(id);
     setStudentId("");
     setRoster([]);
-    if (id) api.get(`/attendance/roster/${id}`).then(setRoster).catch((err) => setError(err.message));
+    latest.current = id;
+    if (id) api.get(`/attendance/roster/${id}`).then((rows) => { if (latest.current === id) setRoster(rows); }).catch((err) => setError(err.message));
   };
 
   const send = async (e) => {
@@ -42,11 +47,18 @@ export default function Messages() {
     setError("");
     const body = {
       kind: form.kind,
-      title: form.title,
-      body: form.body,
+      title: form.title.trim(),
+      body: form.body.trim(),
       due_date: form.kind === "ASSIGNMENT" && form.due_date ? form.due_date : null,
     };
-    if (target === "SEMESTER") body.semester = Number(semester);
+    if (!body.title || !body.body) {
+      setError("Title and message cannot be blank");
+      return;
+    }
+    if (target === "SEMESTER") {
+      body.semester = Number(semester);
+      body.faculty = faculty;
+    }
     else {
       body.subject_id = Number(subjectId);
       if (studentId) body.student_id = Number(studentId);
@@ -66,14 +78,18 @@ export default function Messages() {
 
   const warn = async () => {
     if (!window.confirm("Send the board exam notice to every student predicted to fail?")) return;
+    if (warning) return;
     setMessage("");
     setError("");
+    setWarning(true);
     try {
       const res = await api.post("/messages/warn-at-risk", {});
       setMessage(`Notice sent to ${res.warned} student${res.warned === 1 ? "" : "s"}. ${res.already_warned} already had one.`);
       await loadSent();
     } catch (err) {
       setError(err.message);
+    } finally {
+      setWarning(false);
     }
   };
 
@@ -85,7 +101,7 @@ export default function Messages() {
 
       {isAdmin && (
         <div className="mb-4">
-          <button className="btn btn-outline-danger" type="button" onClick={warn}>Warn at-risk students</button>
+          <button className="btn btn-outline-danger" type="button" onClick={warn} disabled={warning}>{warning ? "Sending..." : "Warn at-risk students"}</button>
         </div>
       )}
 
@@ -108,9 +124,18 @@ export default function Messages() {
         </div>
 
         {target === "SEMESTER" ? (
-          <select className="form-select" value={semester} onChange={(e) => setSemester(e.target.value)} aria-label="Semester">
-            {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>Semester {n}</option>)}
-          </select>
+          <div className="row g-2">
+            <div className="col-sm-6">
+              <select className="form-select" value={faculty} onChange={(e) => setFaculty(e.target.value)} aria-label="Faculty">
+                {FACULTIES.map((f) => <option key={f} value={f}>{f}</option>)}
+              </select>
+            </div>
+            <div className="col-sm-6">
+              <select className="form-select" value={semester} onChange={(e) => setSemester(e.target.value)} aria-label="Semester">
+                {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>Semester {n}</option>)}
+              </select>
+            </div>
+          </div>
         ) : (
           <div className="row g-2">
             <div className="col-sm-6">

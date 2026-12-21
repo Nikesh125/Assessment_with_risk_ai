@@ -1,6 +1,13 @@
 const BASE = "http://127.0.0.1:8000";
 
-export const getSession = () => JSON.parse(localStorage.getItem("session"));
+export const getSession = () => {
+  try {
+    const session = JSON.parse(localStorage.getItem("session"));
+    return session && session.token && session.user ? session : null;
+  } catch {
+    return null;
+  }
+};
 export const saveSession = (session) => localStorage.setItem("session", JSON.stringify(session));
 export const clearSession = () => localStorage.removeItem("session");
 

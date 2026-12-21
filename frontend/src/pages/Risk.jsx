@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "../api.js";
+import { api, getSession } from "../api.js";
 
 const LOOK = {
   AT_RISK: ["tag-danger", "At risk"],
@@ -14,6 +14,7 @@ const Badge = ({ status }) => {
 };
 
 export default function Risk() {
+  const isAdmin = getSession()?.user.role === "ADMIN";
   const [subjects, setSubjects] = useState([]);
   const [subjectId, setSubjectId] = useState("");
   const [rows, setRows] = useState(null);
@@ -47,7 +48,7 @@ export default function Risk() {
       <div className="row g-2 mb-3 align-items-center">
         <div className="col-md-4">
           <select className="form-select" value={subjectId} onChange={chooseSubject}>
-            <option value="">All my subjects</option>
+            <option value="">{isAdmin ? "All subjects" : "All my subjects"}</option>
             {subjects.map((s) => <option key={s.id} value={s.id}>{s.sub_id} - {s.name}</option>)}
           </select>
         </div>

@@ -42,6 +42,8 @@ def semester_students(faculty : str , semester : int , session : Session):
 
 @router.post("/{semester}/students/{student_id}")
 def enroll_in_semester(semester : int , student_id : int , session : session):
+    if semester not in range(1 , LAST_SEMESTER + 1):
+        raise HTTPException(status_code=422 , detail="Semester must be from 1 to 8")
     student = session.get(Student , student_id)
     if student is None:
         raise HTTPException(status_code=404 , detail="Student not found")

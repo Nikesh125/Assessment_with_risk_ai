@@ -10,6 +10,7 @@ from app.models.teacher import Teacher
 from app.models.enrollment import Enrollment
 from app.models.user import User
 from app.security import get_current_user, require_role
+from app.validation import clean_subject
 
 router = APIRouter(prefix="/subjects", tags=["Subjects"])
 session = Annotated[Session, Depends(get_session)]
@@ -32,11 +33,12 @@ def list_subjects(session: session, user: User = Depends(get_current_user)) -> l
     if user.role == "TEACHER":
         query = query.where(Subject.teacher_id == user.teacher_id)
     elif user.role == "STUDENT":
-        query = query.join(Enrollment, Enrollment.subject_id == Subject.id).where(Enrollment.student_id == user.student_id)
+        query = query.join(Enrollment, Enrollment.subject_id == Subject.id).where(Enrollment.student_id == user.student_id , Enrollment.is_active == True)
     return session.exec(query).all()
 
 @router.post("/", dependencies=admin_only)
 def create_subject(new_subject: Subject, session: session) -> Subject:
+    new_subject = Subject(**clean_subject(new_subject.model_dump(exclude_unset=True), True))
     check_semester(new_subject.semester)
     if new_subject.teacher_id is not None:
         check_teacher(new_subject.teacher_id , session)
@@ -62,7 +64,7 @@ def update_subject(subject_id: int, updated: Subject, session: session) -> Subje
     if not subject_info:
         raise HTTPException(status_code=404, detail="Subject not found")
 
-    new_info = updated.model_dump(exclude_unset=True, exclude={"id"})
+    new_info = clean_subject(updated.model_dump(exclude_unset=True), False)
     if "teacher_id" in new_info:
         new_teacher_id = new_info["teacher_id"]
         if new_teacher_id is not None and new_teacher_id != subject_info.teacher_id:

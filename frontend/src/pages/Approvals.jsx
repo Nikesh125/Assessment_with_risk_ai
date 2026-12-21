@@ -5,11 +5,20 @@ export default function Approvals() {
   const [users, setUsers] = useState([]);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [tab, setTab] = useState("PENDING");
+
+  useEffect(() => {
+    let ignore = false;
+    api.get(`/users/?status=${tab}`)
+      .then((rows) => { if (!ignore) setUsers(rows); })
+      .catch((e) => { if (!ignore) setError(e.message); });
+    return () => { ignore = true; };
+  }, [tab]);
 
   const load = () =>
-    api.get("/users/?status=PENDING").then(setUsers).catch((e) => setError(e.message));
+    api.get(`/users/?status=${tab}`).then(setUsers).catch((e) => setError(e.message));
 
-  useEffect(() => { load(); }, []);
+  const changeTab = (next) => { setError(""); setMessage(""); setUsers([]); setTab(next); };
 
   const decide = async (user, status) => {
     setError("");
@@ -29,8 +38,16 @@ export default function Approvals() {
       {error && <div className="alert alert-danger">{error}</div>}
       {message && <div className="alert alert-success">{message}</div>}
 
+      <ul className="nav nav-pills mb-3">
+        {[["PENDING", "Waiting"], ["REJECTED", "Rejected"]].map(([key, label]) => (
+          <li className="nav-item" key={key}>
+            <button className={`nav-link ${tab === key ? "active" : ""}`} onClick={() => changeTab(key)}>{label}</button>
+          </li>
+        ))}
+      </ul>
+
       {users.length === 0 ? (
-        <p className="text-muted">No accounts waiting for approval.</p>
+        <p className="text-muted">{tab === "PENDING" ? "No accounts waiting for approval." : "No rejected accounts."}</p>
       ) : (
         <table className="table table-sm align-middle">
           <thead>
@@ -44,8 +61,8 @@ export default function Approvals() {
                 <td>{u.full_name}</td>
                 <td>{u.email}</td>
                 <td className="text-end">
-                  <button className="btn btn-sm btn-primary me-2" onClick={() => decide(u, "ACTIVE")}>Approve</button>
-                  <button className="btn btn-sm btn-outline-danger" onClick={() => decide(u, "REJECTED")}>Reject</button>
+                  <button className="btn btn-sm btn-primary me-2" onClick={() => decide(u, "ACTIVE")}>{tab === "REJECTED" ? "Approve anyway" : "Approve"}</button>
+                  {tab === "PENDING" && <button className="btn btn-sm btn-outline-danger" onClick={() => decide(u, "REJECTED")}>Reject</button>}
                 </td>
               </tr>
             ))}

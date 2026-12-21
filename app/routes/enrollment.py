@@ -26,8 +26,13 @@ def create_enrollments(new_enrollment : Enrollment , session : session) -> Enrol
         raise HTTPException(status_code=404 , detail="Student not found")
     if student.status != "ENROLLED":
         raise HTTPException(status_code=409 , detail="Only ENROLLED students can be enrolled in subjects")
-    if session.get(Subject , new_enrollment.subject_id) is None:
+    subject = session.get(Subject , new_enrollment.subject_id)
+    if subject is None:
         raise HTTPException(status_code=404 , detail="Subject not found")
+    if subject.faculty != student.faculty:
+        raise HTTPException(status_code=409 , detail=f"This is a {subject.faculty} subject but the student is in {student.faculty}")
+    if student.semester is not None and subject.semester != student.semester:
+        raise HTTPException(status_code=409 , detail=f"This subject is for semester {subject.semester} but the student is in semester {student.semester}")
     
     existing = session.get(Enrollment , (new_enrollment.student_id , new_enrollment.subject_id))
     if existing is not None:
@@ -65,6 +70,8 @@ def delete_enrollment(student_id : int , subject_id : int , session : session):
     if not enrollment_info:
         raise HTTPException(status_code=404 , detail="Enrollment information not found")
     
-    session.delete(enrollment_info)
+    # Keep the row so the student's old attendance and grades are not orphaned
+    enrollment_info.is_active = False
+    session.add(enrollment_info)
     session.commit()
     return {"Status" : "Deleted"}

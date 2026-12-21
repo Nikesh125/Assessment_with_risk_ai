@@ -10,6 +10,8 @@ from sqlmodel import Session
 
 from app.database import get_session
 from app.models.user import User
+from app.models.student import Student
+from app.models.teacher import Teacher
 
 load_dotenv()
 
@@ -45,9 +47,21 @@ def get_current_user(credentials : HTTPAuthorizationCredentials | None = Depends
         raise error
     
     user = session.get(User , user_id)
-    if user is None or user.status != "ACTIVE":
+    if user is None or user.status != "ACTIVE" or is_blocked(user , session):
         raise error
     return user
+
+BLOCKED_STUDENT = {"SUSPENDED" , "DROPPED"}
+BLOCKED_TEACHER = {"SUSPENDED" , "RESIGNED" , "RETIRED"}
+
+def is_blocked(user : User , session : Session) -> bool:
+    if user.role == "STUDENT" and user.student_id:
+        student = session.get(Student , user.student_id)
+        return student is not None and student.status in BLOCKED_STUDENT
+    if user.role == "TEACHER" and user.teacher_id:
+        teacher = session.get(Teacher , user.teacher_id)
+        return teacher is not None and teacher.status in BLOCKED_TEACHER
+    return False
 
 def require_role(*roles : str):
     def check(user : User = Depends(get_current_user)) -> User:

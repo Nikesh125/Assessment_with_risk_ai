@@ -37,9 +37,13 @@ def my_dashboard(session : session , user : User = Depends(require_role("STUDENT
         select(Attendance).where(Attendance.student_id == student.id , Attendance.subject_id.in_([s.id for s in subjects]))
     ).all()
 
+    by_day : dict = {}
+    for record in records:
+        by_day.setdefault(record.attendance_date , []).append(record.status)
+
     return {
         "student" : student ,
-                "working_days" : count_status([record.status for record in records]) ,
+        "working_days" : count_status([day_status(statuses) for statuses in by_day.values()]) ,
         "subjects" : [
             {"sub_id" : s.sub_id , "name" : s.name , **count_status([r.status for r in records if r.subject_id == s.id])}
             for s in subjects

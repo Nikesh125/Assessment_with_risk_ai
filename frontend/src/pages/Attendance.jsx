@@ -12,17 +12,18 @@ export default function Attendance() {
   const [marks, setMarks] = useState({});
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     api.get("/subjects/").then(setSubjects).catch((e) => setError(e.message));
   }, []);
 
   useEffect(() => {
-    if (!subjectId) { setRoster([]); return; }
-    setMessage("");
-    setError("");
+    if (!subjectId) return undefined;
+    let ignore = false;
     Promise.all([api.get(`/attendance/roster/${subjectId}`), api.get(`/attendance/subject/${subjectId}`)])
       .then(([students, records]) => {
+        if (ignore) return;
         const saved = {};
         records.filter((r) => r.attendance_date === date).forEach((r) => { saved[r.student_id] = r.status; });
         const initial = {};
@@ -30,8 +31,18 @@ export default function Attendance() {
         setRoster(students);
         setMarks(initial);
       })
-      .catch((e) => setError(e.message));
+      .catch((e) => { if (!ignore) setError(e.message); });
+    return () => { ignore = true; };
   }, [subjectId, date]);
+
+  const resetView = () => {
+    setMessage("");
+    setError("");
+    setRoster([]);
+    setMarks({});
+  };
+  const changeSubject = (value) => { resetView(); setSubjectId(value); };
+  const changeDate = (value) => { resetView(); setDate(value); };
 
   const setAll = (status) => {
     const all = {};
@@ -40,8 +51,10 @@ export default function Attendance() {
   };
 
   const save = async () => {
+    if (saving) return;
     setMessage("");
     setError("");
+    setSaving(true);
     try {
       const body = {
         subject_id: Number(subjectId),
@@ -52,6 +65,8 @@ export default function Attendance() {
       setMessage(`Saved ${res.saved} records`);
     } catch (err) {
       setError(err.message);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -65,12 +80,12 @@ export default function Attendance() {
 
       <div className="row g-2 mb-3">
         <div className="col-md-4">
-          <select className="form-select" value={subjectId} onChange={(e) => setSubjectId(e.target.value)}>
+          <select className="form-select" value={subjectId} onChange={(e) => changeSubject(e.target.value)}>
             <option value="">Choose a subject</option>
             {subjects.map((s) => <option key={s.id} value={s.id}>{s.sub_id} - {s.name}</option>)}
           </select>
         </div>
-        <div className="col-md-3"><input className="form-control" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+        <div className="col-md-3"><input className="form-control" type="date" value={date} max={localToday()} onChange={(e) => changeDate(e.target.value)} /></div>
       </div>
 
       {roster.length > 0 && (
@@ -92,7 +107,7 @@ export default function Attendance() {
               ))}
             </tbody>
           </table>
-          <button className="btn btn-primary" onClick={save}>Save attendance</button>
+          <button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? "Saving..." : "Save attendance"}</button>
         </>
       )}
       {subjectId && roster.length === 0 && !error && <p className="text-muted">No enrolled students in this subject.</p>}

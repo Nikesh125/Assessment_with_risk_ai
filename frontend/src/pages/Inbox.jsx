@@ -9,7 +9,8 @@ const KINDS = {
 const FILTERS = [["ALL", "All"], ["CLASS", "Classes"], ["ASSIGNMENT", "Assignments"], ["WARNING", "Notices"]];
 const today = () => new Date().toLocaleDateString("en-CA");
 
-const when = (s) => new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s + "Z").toLocaleString();
+const stamp = (s) => new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? s : s + "Z");
+const when = (s) => stamp(s).toLocaleString();
 
 export default function Inbox({ user }) {
   const seenKey = `inboxSeen_${user.id}`;
@@ -25,7 +26,7 @@ export default function Inbox({ user }) {
       .then((rows) => {
         setMessages(rows);
         try {
-          if (rows.length) localStorage.setItem(seenKey, rows.map((m) => m.created_at).sort().at(-1));
+          if (rows.length) localStorage.setItem(seenKey, rows.reduce((a, m) => (stamp(m.created_at) > stamp(a) ? m.created_at : a), rows[0].created_at));
         } catch {
           return;
         }
@@ -39,7 +40,7 @@ export default function Inbox({ user }) {
   const shown = messages
     .filter((m) => filter === "ALL" || m.kind === filter)
     .sort((a, b) => Number(b.from_admin) - Number(a.from_admin));
-  const unread = messages.filter((m) => m.created_at > seen).length;
+  const unread = messages.filter((m) => !seen || stamp(m.created_at) > stamp(seen)).length;
 
   return (
     <div>
