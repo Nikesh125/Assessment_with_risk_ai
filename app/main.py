@@ -13,6 +13,7 @@ from app.routes.user import router as user_router
 from app.routes.risk import router as risk_router
 from app.routes.dashboard import router as dashboard_router
 from app.routes.message import router as message_router
+from app.ai.predictor import predict_overall
 
 
 from fastapi.middleware.cors import CORSMiddleware  
@@ -26,6 +27,7 @@ app.add_middleware(
     allow_headers = ["*"]
 )
 
+predict_overall(0 , 0 , 0)
 create_db_and_tables()
 
 app.include_router(teacher_router)

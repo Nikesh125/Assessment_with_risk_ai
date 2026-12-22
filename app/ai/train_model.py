@@ -17,6 +17,7 @@ MODEL_PATH = Path(__file__).parent / "student_risk_model.joblib"
 def train():
     print(f"Loading data from: {DATA_PATH}")
     df = pd.read_csv(DATA_PATH)
+    print(df.head())
 
     X = df[["attendance_percentage", "midterm_score", "final_exam_score"]]
     y = df["overall_percentage"]

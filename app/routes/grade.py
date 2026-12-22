@@ -10,6 +10,7 @@ from sqlmodel import Session , select
 from app.database import get_session
 from app.models import Enrollment , Grade , Student , Subject , User
 from app.security import get_current_user , require_role
+from app.services.warning import send_warning_if_at_risk
 
 router = APIRouter(prefix="/grades" , tags=["Grades"])
 session = Annotated[Session , Depends(get_session)]
@@ -36,6 +37,13 @@ def get_record(student_id : int , subject_id : int , session : Session) -> Grade
     if grade is None:
         raise HTTPException(status_code=404 , detail="Grade not found")
     return grade
+
+def warn_student(student : Student , subject : Subject , session : Session):
+    try:
+        send_warning_if_at_risk(student , session , subject)
+        session.commit()
+    except Exception:
+        session.rollback()
 
 @router.get("/" , dependencies=[Depends(require_role("ADMIN"))])
 def list_grades(session : session) -> list[Grade]:
@@ -64,6 +72,7 @@ def create_grade(new_grade : Grade , session : session , user : User = Depends(s
     except IntegrityError:
         session.rollback()
         raise HTTPException(status_code=409 , detail="Grade already recorded for this student and subject")
+    warn_student(student , session.get(Subject , new_grade.subject_id) , session)
     session.refresh(new_grade)
     return new_grade
 
@@ -112,6 +121,7 @@ def update_grade(student_id : int , subject_id : int , updated : Grade , session
 
     session.add(grade)
     session.commit()
+    warn_student(session.get(Student , student_id) , session.get(Subject , subject_id) , session)
     session.refresh(grade)
     return grade
 

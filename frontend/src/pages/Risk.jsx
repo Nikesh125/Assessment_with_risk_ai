@@ -61,7 +61,7 @@ export default function Risk() {
       </div>
 
       {rows === null ? (
-        !error && <p className="text-muted">Loading...</p>
+        !error && <p className="text-muted">Predicting...please wait...</p>
       ) : (
         <>
           <div className="row g-3 mb-4">

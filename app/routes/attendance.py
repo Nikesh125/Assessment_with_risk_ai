@@ -9,6 +9,7 @@ from app.database import get_session
 from app.models import Attendance , Enrollment , Student , Subject , User
 from app.schemas.attendance import BulkAttendance
 from app.security import get_current_user , require_role
+from app.services.warning import send_warning_if_at_risk
 
 router = APIRouter(prefix="/attendance" , tags=["Attendance"])
 session = Annotated[Session , Depends(get_session)]
@@ -115,6 +116,15 @@ def bulk_attendance(data : BulkAttendance , session : session , user : User = De
     except IntegrityError:
         session.rollback()
         raise HTTPException(status_code=409 , detail="Attendance was changed by someone else, please save again")
+
+    try:
+        subject = session.get(Subject , data.subject_id)
+        for student_id in marks:
+            send_warning_if_at_risk(session.get(Student , student_id) , session , subject)
+        session.commit()
+    except Exception:
+        session.rollback()
+        
     return {"saved" : len(marks)}
 
 @router.get("/{attendance_id}")
@@ -134,12 +144,3 @@ def update_attendance(attendance_id : int , updated : Attendance , session : ses
     except IntegrityError:
         session.rollback()
         raise HTTPException(status_code=409 , detail=DUPLICATE)
-    session.refresh(record)
-    return record
-
-@router.delete("/{attendance_id}")
-def delete_attendance(attendance_id : int , session : session , user : User = Depends(staff)):
-    record = get_record(attendance_id , user , session)
-    session.delete(record)
-    session.commit()
-    return {"Status" : "Deleted"}

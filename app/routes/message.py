@@ -8,8 +8,8 @@ from sqlmodel import Session , col , select
 
 from app.database import get_session
 from app.models import Enrollment , Message , Student , Subject , Teacher , User
-from app.routes.risk import risk_row
 from app.security import require_role
+from app.services.warning import ALREADY_WARNED , WARNED , send_warning_if_at_risk
 
 router = APIRouter(prefix="/messages" , tags=["Messages"])
 session = Annotated[Session , Depends(get_session)]
@@ -121,37 +121,16 @@ def sent(db : session , user : User = Depends(staff)):
         }
     return list(groups.values())
 
-WARNING_TITLE = "Special Notice: Regarding upcoming board examinations"
-WARNING_BODY = (
-    "Dear {name}, your teachers and the administration would like to see you succeed in the upcoming board exams. "
-    "Based on your recent progress, you may need extra effort to pass. We strongly encourage you to meet your subject teachers, "
-    "attend all remaining classes and begin focused revision as soon as possible. Please do not hesitate to ask for help.\n\n"
-    "From College Admin"
-)
-
 @router.post("/warn-at-risk")
 def warn_at_risk(db : session , user : User = Depends(require_role("ADMIN"))):
-    students = db.exec(select(Student).where(Student.status == "ENROLLED" , col(Student.semester).is_not(None))).all()
+    students = db.exec(select(Student).where(Student.status == "ENROLLED")).all()
     warned = 0
     already_warned = 0
     for student in students:
-        subjects = db.exec(
-            select(Subject)
-            .join(Enrollment , Enrollment.subject_id == Subject.id)
-            .where(Enrollment.student_id == student.id , Enrollment.is_active == True)
-        ).all()
-        if not any(risk_row(student , subject , db)["status"] == "AT_RISK" for subject in subjects):
-            continue
-
-        before = db.exec(select(Message).where(Message.student_id == student.id , Message.kind == "WARNING" , Message.semester == student.semester)).first()
-        if before is not None:
+        result = send_warning_if_at_risk(student , db , sender_id=user.id)
+        if result == WARNED:
+            warned += 1
+        elif result == ALREADY_WARNED:
             already_warned += 1
-            continue
-
-        db.add(Message(
-            student_id=student.id , sender_id=user.id , semester=student.semester , kind="WARNING" ,
-            title=WARNING_TITLE , body=WARNING_BODY.format(name=student.full_name) ,
-        ))
-        warned += 1
     db.commit()
     return {"warned" : warned , "already_warned" : already_warned}

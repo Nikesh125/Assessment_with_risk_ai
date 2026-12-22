@@ -115,7 +115,7 @@ export default function Grades() {
       {roster.length > 0 && (
         <form onSubmit={save}>
           <table className="table table-sm align-middle">
-            <thead><tr><th>ID</th><th>Name</th><th>Midterm (0-100)</th><th>Final (0-100)</th></tr></thead>
+            <thead><tr><th>ID</th><th>Name</th><th>Midterm (0-100)</th><th>Pre-Board (0-100)</th></tr></thead>
             <tbody>
               {roster.map((s) => (
                 <tr key={s.id}>
