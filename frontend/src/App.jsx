@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BrowserRouter, Routes, Route, NavLink, Navigate } from "react-router-dom";
 import { clearSession, getSession } from "./api.js";
+
 import Login from "./pages/Login.jsx";
 import Students from "./pages/Students.jsx";
 import Teachers from "./pages/Teachers.jsx";
@@ -30,12 +31,26 @@ const PAGES = [
 
 export default function App() {
   const [session, setSession] = useState(getSession);
+  const [navHidden, setNavHidden] = useState(false);
+
+  useEffect(() => {
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = Math.max(window.scrollY, 0);
+      if (Math.abs(y - last) < 5) return;
+      setNavHidden(y > last && y > 250);
+      last = y;
+    };
+  window.addEventListener("scroll", onScroll, { passive: true });
+  return () => window.removeEventListener("scroll", onScroll);
+}, []);
 
   if (!session) {
     return (
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login onLogin={setSession} />} />
+          <Route path="/register" element={<Login key="register" onLogin={setSession} />} />
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
       </BrowserRouter>
@@ -52,9 +67,11 @@ export default function App() {
   return (
     <BrowserRouter>
       <div className="layout">
-        <nav className="sidebar">
-          <div className="brand">Student Risk</div>
-          {pages.map((p) => <NavLink key={p.path} to={p.path}>{p.label}</NavLink>)}
+        <nav className={`sidebar ${navHidden ? "nav-hidden" : ""}`}>
+            <div className="brand">Student Assessment System</div>
+            <div className="nav-links">
+              {pages.map((p) => <NavLink key={p.path} to={p.path}>{p.label}</NavLink>)}
+            </div>
           <button className="btn btn-sm btn-outline-secondary mt-3" onClick={logout}>Log out</button>
         </nav>
         <main className="content">

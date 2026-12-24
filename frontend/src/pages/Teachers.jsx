@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import { confirmDialog } from "../confirmDialog.js";
 
 const EMPTY = { t_id: "", full_name: "", email: "", phone: "", address: "", status: "ACTIVE" };
 const STATUSES = ["ACTIVE", "ON_LEAVE", "SUSPENDED", "RESIGNED", "RETIRED"];
@@ -41,7 +42,7 @@ export default function Teachers() {
   };
 
   const remove = async (teacher) => {
-    if (!window.confirm(`Delete ${teacher.full_name}?`)) return;
+    if (!(await confirmDialog(`Delete ${teacher.full_name}?`))) return;
     setError("");
     try {
       await api.del(`/teachers/${teacher.id}`);

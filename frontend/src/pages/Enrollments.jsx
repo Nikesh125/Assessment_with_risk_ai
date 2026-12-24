@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import { confirmDialog } from "../confirmDialog.js";
 
 const FACULTIES = ["BIT", "BCA", "BE", "BScCSIT"];
 const SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -51,12 +52,16 @@ export default function Enrollments() {
 
   const promote = async (e) => {
     e.preventDefault();
-    if (!window.confirm(`Move every ${promoteFaculty} student in semester ${promoteSemester} to the next semester?`)) return;
+    const graduating = promoteSemester === "8";
+    const question = graduating
+      ? `Graduate all ${promoteFaculty} students of Semester 8?`
+      : `Move every ${promoteFaculty} student in semester ${promoteSemester} to the next semester?`;
+    if (!(await confirmDialog(question, { confirmText: graduating ? "Graduate" : "Promote" }))) return;
     setMessage("");
     setError("");
     try {
       const res = await api.post(`/semesters/${promoteSemester}/promote?faculty=${promoteFaculty}`, {});
-      setMessage(`${res.promoted} student${res.promoted === 1 ? "" : "s"} ${promoteSemester === "8" ? "graduated" : "moved up"}.`);
+      setMessage(`${res.promoted} student${res.promoted === 1 ? "" : "s"} ${graduating ? "graduated" : "moved up"}.`);
       await load();
     } catch (err) {
       setError(err.message);
@@ -77,7 +82,7 @@ export default function Enrollments() {
   };
 
   const remove = async (student) => {
-    if (!window.confirm(`Remove ${student.full_name} from this subject?`)) return;
+    if (!(await confirmDialog(`Remove ${student.full_name} from this subject?`, { confirmText: "Remove" }))) return;
     setMessage("");
     setError("");
     try {
@@ -113,7 +118,6 @@ export default function Enrollments() {
       </form>
 
       <h2 className="h5">Promote a semester</h2>
-      <p className="small text-muted">Moves every student of that faculty and semester up by one. Promote the highest semester first. Semester 8 students graduate.</p>
       <form onSubmit={promote} className="row g-2 mb-4 align-items-center">
         <div className="col-md-5">
           {FACULTIES.map((f) => (

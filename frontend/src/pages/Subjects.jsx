@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import { confirmDialog } from "../confirmDialog.js";
 
 const FACULTIES = ["BIT", "BCA", "BE", "BScCSIT"];
 const SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -54,7 +55,7 @@ export default function Subjects() {
   };
 
   const remove = async (subject) => {
-    if (!window.confirm(`Delete ${subject.name}?`)) return;
+    if (!(await confirmDialog(`Delete ${subject.name}?`))) return;
     setError("");
     try {
       await api.del(`/subjects/${subject.id}`);

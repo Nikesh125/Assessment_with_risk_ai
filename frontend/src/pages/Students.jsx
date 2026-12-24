@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api.js";
+import { confirmDialog } from "../confirmDialog.js";
 
 const FACULTIES = ["BIT", "BCA", "BE", "BScCSIT"];
 const EMPTY = { s_id: "", full_name: "", email: "", phone: "", address: "", faculty: "BIT", status: "ENROLLED" };
@@ -38,17 +39,12 @@ export default function Students() {
     setForm({ s_id: s.s_id, full_name: s.full_name, email: s.email, phone: s.phone, address: s.address, faculty: s.faculty, status: s.status });
   };
 
-  const askDelete = async (id) => {
-    if (confirmId !== id) {
-      setConfirmId(id);
-      setTimeout(() => setConfirmId((cur) => (cur === id ? null : cur)), 5000);
-      return;
-    }
-    setConfirmId(null);
+  const remove = async (student) => {
+    if (!(await confirmDialog(`Delete ${student.full_name}?`))) return;
     setError("");
     try {
-      await api.del(`/students/${id}`);
-      if (editingId === id) { setEditingId(null); setForm(EMPTY); }
+      await api.del(`/students/${student.id}`);
+      if (editingId === student.id) { setEditingId(null); setForm(EMPTY); }
       load();
     } catch (err) {
       setError(err.message);
@@ -98,9 +94,7 @@ export default function Students() {
                 ) : (
                   <button className="btn btn-sm btn-outline-secondary me-1" onClick={() => startEdit(s)}>Edit</button>
                 )}
-                {s.status !== "PENDING" && <button className={`btn btn-sm ${confirmId === s.id ? "btn-danger" : "btn-outline-danger"}`} onClick={() => askDelete(s.id)}>
-                  {confirmId === s.id ? "Sure?" : "Delete"}
-                </button>}
+                {s.status !== "PENDING" && <button className="btn btn-sm btn-outline-danger" onClick={() => remove(s)}>Delete</button>}
               </td>
             </tr>
           ))}

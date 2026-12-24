@@ -101,7 +101,6 @@ export default function Messages() {
 
       {isAdmin && (
         <div className="mb-4">
-          <button className="btn btn-outline-danger" type="button" onClick={warn} disabled={warning}>{warning ? "Sending..." : "Warn at-risk students"}</button>
         </div>
       )}
 
