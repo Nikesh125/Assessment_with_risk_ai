@@ -144,3 +144,5 @@ def update_attendance(attendance_id : int , updated : Attendance , session : ses
     except IntegrityError:
         session.rollback()
         raise HTTPException(status_code=409 , detail=DUPLICATE)
+    session.refresh(record)
+    return record

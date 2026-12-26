@@ -2,3 +2,6 @@ venv/
 __pycache__/
 .env
 .github/modernize/
+start.bat
+start - Shortcut.lnk
+student_assessment_system.ico
