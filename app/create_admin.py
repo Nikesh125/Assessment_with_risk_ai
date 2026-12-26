@@ -7,6 +7,11 @@ from app.models import User
 from app.security import hash_password
 
 create_db_and_tables()
+
+with Session(engine) as session:
+    if session.exec(select(User).where(User.role == "ADMIN")).first():
+        raise SystemExit
+    
 email = input("Admin email: ").strip().lower()
 password = getpass("Admin password: ")
 if not email or len(password) < 8:
